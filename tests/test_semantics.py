@@ -371,3 +371,92 @@ def custom():
         ("custom", "scratch", "receiver_match"),
     }
     assert not graph.callers(store, graph.resolve_symbol(store, "Custom.sort").id)
+
+
+def test_java_wildcards_generics_return_types_and_method_refs(tmp_path):
+    store = make_store(
+        tmp_path,
+        {
+            "api/Repo.java": "package api; public interface Repo { void save(int x); }",
+            "api/Box.java": "package api; public class Box<T> { public void open() {} }",
+            "other/Repo.java": "package other; public interface Repo { void save(int x); }",
+            "api/Client.java": """package api;
+import java.util.*;
+import java.util.function.IntConsumer;
+class Client implements Repo {
+  Repo fieldRepo;
+  Repo getRepo() { return fieldRepo; }
+  public void save(int x) {}
+  void use(Box<String> box) {
+    box.open();
+    fieldRepo.save(1);
+    getRepo().save(2);
+    var local = getRepo();
+    local.save(3);
+    IntConsumer fn = fieldRepo::save;
+  }
+}""",
+            "app/WildUser.java": """package app;
+import api.*;
+class WildUser {
+  void call(Repo r) { r.save(1); }
+}""",
+        },
+    )
+    assert targets(store, graph.supertypes, "Client") == {("api/Repo.java", "Repo", "scope_match")}
+    assert targets(store, graph.supertypes, "WildUser") == set()
+    wild_callees = targets(store, graph.callees, "WildUser.call")
+    assert ("api/Repo.java", "Repo.save", "polymorphic") in wild_callees
+    assert ("other/Repo.java", "Repo.save", "polymorphic") not in wild_callees
+    client_use = graph.callees(store, graph.resolve_symbol(store, "Client.use").id)
+    assert any(
+        h.target
+        and h.target.qualified_name == "Box.open"
+        and h.ref.resolution_kind == "receiver_match"
+        for h in client_use
+    )
+    save_hops = [h for h in client_use if h.target and h.target.qualified_name == "Client.save"]
+    assert {h.ref.line for h in save_hops} >= {10, 11, 13, 14}
+    assert any(h.ref.evidence == "method_reference" and h.ref.line == 14 for h in save_hops)
+
+
+def test_python_reexports_optional_blocks_and_return_types(tmp_path):
+    store = make_store(
+        tmp_path,
+        {
+            "src/pkg/_impl.py": """class Repo:
+    def save(self): pass
+class Noise:
+    def save(self): pass
+""",
+            "src/pkg/__init__.py": "from ._impl import Repo\n",
+            "app.py": """from typing import Optional
+from pkg import Repo
+
+def make_repo() -> Repo:
+    return Repo()
+
+def use(a: Optional[Repo], b: Repo | None, c):
+    a.save()
+    b.save()
+    made = make_repo()
+    made.save()
+    with Repo() as ctx:
+        ctx.save()
+    if isinstance(c, Repo):
+        c.save()
+    else:
+        c.save()
+""",
+        },
+    )
+    hits = graph.callees(store, graph.resolve_symbol(store, "use").id)
+    by_line = {}
+    for h in hits:
+        if h.ref.kind == "calls" and h.target:
+            by_line.setdefault(h.ref.line, set()).add(
+                (h.target.qualified_name, h.ref.resolution_kind)
+            )
+    for line in (8, 9, 11, 13, 15):
+        assert by_line[line] == {("Repo.save", "receiver_match")}
+    assert ("Noise.save", "name_match") in by_line[17]

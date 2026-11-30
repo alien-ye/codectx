@@ -74,24 +74,28 @@ def _parameter_type(param, data, imports):
     )
 
 
-def _bind_declaration(node, data, namespace, bindings, *, field=False):
+def _bound_type_node(type_node, data, namespace):
+    names = type_names(type_node, data) if type_node and type_node.type != "array_type" else []
+    return (_qualified(names[0], *namespace) or names[0]) if names else None
+
+
+def _bind_declaration(node, data, namespace, bindings, *, field=False, method_returns=None):
     declared = node.child_by_field_name("type")
     for decl in node.children_by_field_name("declarator"):
         name = node_text(decl.child_by_field_name("name"), data)
         type_node = declared
+        bound = None
         if node_text(declared, data) == "var":
             value = decl.child_by_field_name("value")
-            type_node = (
-                value.child_by_field_name("type")
-                if value and value.type == "object_creation_expression"
-                else None
-            )
-        names = type_names(type_node, data) if type_node and type_node.type != "array_type" else []
-        bound = (
-            (_qualified(names[0], *namespace) or names[0])
-            if names and not decl.child_by_field_name("dimensions")
-            else None
-        )
+            if value and value.type in {"object_creation_expression", "cast_expression"}:
+                type_node = value.child_by_field_name("type")
+                bound = _bound_type_node(type_node, data, namespace)
+            elif value and value.type == "method_invocation" and method_returns:
+                obj = receiver_text(value.child_by_field_name("object"), data)
+                if obj in {None, "this"}:
+                    bound = method_returns.get(node_text(value.child_by_field_name("name"), data))
+        elif not decl.child_by_field_name("dimensions"):
+            bound = _bound_type_node(type_node, data, namespace)
         for key in (name, "this." + name) if field else (name,):
             if bound:
                 bindings[key] = bound
@@ -135,9 +139,9 @@ def analyze(source, file_path):
     symbols, refs = [], []
 
     package, imports, wildcard = _namespace(tree.root_node, data)
-    stack = [(tree.root_node, [], None, {})]
+    stack = [(tree.root_node, [], None, {}, {})]
     while stack:
-        node, scopes, source_byte, bindings = stack.pop()
+        node, scopes, source_byte, bindings, method_returns = stack.pop()
         ref_start = len(refs)
         line = node.start_point.row + 1
         typ = node.type
@@ -164,19 +168,33 @@ def analyze(source, file_path):
             types = [_parameter_type(c, data, imports) for c in parameters]
             if typ in TYPES:
                 bindings = {}
+                method_returns = {}
                 body = node.child_by_field_name("body")
                 for decl in body.named_children if body else ():
                     if decl.type == "field_declaration":
                         _bind_declaration(
                             decl, data, (package, imports, wildcard), bindings, field=True
                         )
+                    elif decl.type == "method_declaration":
+                        m_name = node_text(decl.child_by_field_name("name"), data)
+                        r_bound = _bound_type_node(
+                            decl.child_by_field_name("type"), data, (package, imports, wildcard)
+                        )
+                        if m_name:
+                            if m_name not in method_returns:
+                                method_returns[m_name] = r_bound
+                            elif method_returns[m_name] != r_bound:
+                                method_returns[m_name] = None
             else:
                 bindings = bindings.copy()
-            for param, type_name in zip(parameters, types, strict=True):
+            for param in parameters:
                 local = node_text(param.child_by_field_name("name"), data)
                 bindings.pop(local, None)
-                if local and re.fullmatch(r"[\w.]+", type_name):
-                    bindings[local] = _qualified(type_name, package, imports, wildcard) or type_name
+                p_type = param.child_by_field_name("type")
+                if local and p_type and not param.child_by_field_name("dimensions"):
+                    bound = _bound_type_node(p_type, data, (package, imports, wildcard))
+                    if bound:
+                        bindings[local] = bound
             modifiers = {
                 c.type for m in node.named_children if m.type == "modifiers" for c in m.children
             }
@@ -255,7 +273,13 @@ def analyze(source, file_path):
         }:
             bindings = bindings.copy()
         if typ == "local_variable_declaration":
-            _bind_declaration(node, data, (package, imports, wildcard), bindings)
+            _bind_declaration(
+                node,
+                data,
+                (package, imports, wildcard),
+                bindings,
+                method_returns=method_returns,
+            )
         if typ == "object_creation_expression":
             names = type_names(node.child_by_field_name("type"), data)
             body = next((c for c in node.named_children if c.type == "class_body"), None)
@@ -301,15 +325,28 @@ def analyze(source, file_path):
                     )
                     for child in reversed(node.named_children):
                         stack.append(
-                            (child, [*scopes, name], node.start_byte, {})
+                            (child, [*scopes, name], node.start_byte, {}, {})
                             if child == body
-                            else (child, scopes, source_byte, bindings)
+                            else (child, scopes, source_byte, bindings, method_returns)
                         )
                     continue
         if typ == "method_invocation":
             name = node_text(node.child_by_field_name("name"), data)
             if name:
-                receiver = receiver_text(node.child_by_field_name("object"), data)
+                obj = node.child_by_field_name("object")
+                receiver = receiver_text(obj, data)
+                recv_type = bindings.get(receiver)
+                if recv_type is None and obj is not None:
+                    if obj.type == "method_invocation":
+                        inner_obj = receiver_text(obj.child_by_field_name("object"), data)
+                        if inner_obj in {None, "this"}:
+                            recv_type = method_returns.get(
+                                node_text(obj.child_by_field_name("name"), data)
+                            )
+                    elif obj.type == "cast_expression":
+                        recv_type = _bound_type_node(
+                            obj.child_by_field_name("type"), data, (package, imports, wildcard)
+                        )
                 args = _arguments(node.child_by_field_name("arguments"))
                 refs.append(
                     RawRef(
@@ -318,7 +355,7 @@ def analyze(source, file_path):
                         "calls",
                         line,
                         receiver=receiver,
-                        receiver_type=bindings.get(receiver),
+                        receiver_type=recv_type,
                         arity=len(args),
                     )
                 )
@@ -341,18 +378,24 @@ def analyze(source, file_path):
         elif typ == "method_reference":
             parts = _arguments(node)
             if len(parts) >= 2 and parts[-1].type == "identifier":
+                recv = receiver_text(parts[0], data)
+                recv_type = bindings.get(recv)
+                if recv_type is None and recv and recv[:1].isupper():
+                    recv_type = _qualified(recv, package, imports, wildcard) or recv
                 refs.append(
                     RawRef(
                         prefix or "<module>",
                         node_text(parts[-1], data),
                         "references",
                         line,
-                        receiver=receiver_text(parts[0], data),
+                        receiver=recv,
+                        receiver_type=recv_type,
                         evidence="method_reference",
                         target_kind="method",
                     )
                 )
         elif typ == "import_declaration":
+            is_wildcard = any(ch.type == "asterisk" for ch in node.named_children)
             for c in node.named_children:
                 if c.type in {"scoped_identifier", "identifier"}:
                     refs.append(
@@ -362,13 +405,15 @@ def analyze(source, file_path):
                             "imports",
                             line,
                             target_qualified=node_text(c, data),
+                            alias="*" if is_wildcard else None,
                         )
                     )
                     break
         for ref in refs[ref_start:]:
             ref.source_start_byte = source_byte
         stack.extend(
-            (child, scopes, source_byte, bindings) for child in reversed(node.named_children)
+            (child, scopes, source_byte, bindings, method_returns)
+            for child in reversed(node.named_children)
         )
     return ExtractResult(
         symbols,

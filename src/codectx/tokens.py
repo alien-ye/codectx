@@ -114,3 +114,25 @@ def query_tokens(query):
         for part in split_identifier(token)
         if part not in _STOPWORDS
     ]
+
+
+def passage_terms(path, scope, context, body):
+    """Return split identifier tokens for path, scope, context, and compound body identifiers."""
+    seen = set()
+    terms = []
+
+    def add(part):
+        if part not in _STOPWORDS and part not in seen:
+            seen.add(part)
+            terms.append(part)
+
+    for text in (path, scope, context):
+        for token in tokenize(text):
+            for part in split_identifier(token):
+                add(part)
+    for token in tokenize(body):
+        parts = split_identifier(token)
+        if len(parts) > 1:
+            for part in parts[1:]:
+                add(part)
+    return " ".join(terms)

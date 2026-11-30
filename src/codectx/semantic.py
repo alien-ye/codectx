@@ -36,7 +36,7 @@ class SemanticHit:
     score: float
 
 
-def embed_symbols(store, symbols, model_name=None):
+def embed_symbols(store, symbols, model_name=None, *, force=False):
     import numpy as np
 
     name = model_name or _env_model_name()
@@ -44,17 +44,39 @@ def embed_symbols(store, symbols, model_name=None):
     directory = store.index_dir / "vectors"
     directory.mkdir(parents=True, exist_ok=True)
     work = directory / ".embedding-work.npy"
+    versions = {
+        r.lang: r.extraction_version for r in store.get_files().values() if r.lang != "unknown"
+    }
+    cached = {}
+    old_matrix = None
+    if not force and symbols and store.get_meta("vector_extraction_versions") == versions:
+        existing = store.get_vectors()
+        if existing is not None:
+            old_ids, old_matrix, stored_name = existing
+            if stored_name == name and old_matrix.shape[1] == model.dim:
+                cached = {sid: row for row, sid in enumerate(old_ids)}
     if symbols:
         matrix = np.lib.format.open_memmap(
             work, mode="w+", dtype=np.float32, shape=(len(symbols), model.dim)
         )
-        for start in range(0, len(symbols), 1024):
-            batch = symbols[start : start + 1024]
-            matrix[start : start + len(batch)] = model.encode(
-                [_compose_doc(s) for s in batch], use_multiprocessing=False
+        missing = []
+        for idx, sym in enumerate(symbols):
+            row = cached.get(sym.id)
+            if row is not None:
+                matrix[idx] = old_matrix[row]
+            else:
+                missing.append(idx)
+        del old_matrix
+        for start in range(0, len(missing), 1024):
+            batch_idx = missing[start : start + 1024]
+            encoded = model.encode(
+                [_compose_doc(symbols[i]) for i in batch_idx], use_multiprocessing=False
             )
+            for pos, vec in zip(batch_idx, encoded, strict=True):
+                matrix[pos] = vec
         matrix.flush()
     else:
+        del old_matrix
         matrix = np.zeros((0, model.dim), dtype=np.float32)
     try:
         store.set_vectors([s.id for s in symbols], matrix, name)
@@ -62,6 +84,7 @@ def embed_symbols(store, symbols, model_name=None):
         del matrix
         work.unlink(missing_ok=True)
     store.set_meta("vector_fingerprint", store.fingerprint())
+    store.set_meta("vector_extraction_versions", versions)
     return len(symbols)
 
 

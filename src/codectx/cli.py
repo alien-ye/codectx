@@ -171,16 +171,15 @@ def _dispatch_store(args, root, path, writable):
     elif args.command == "embed":
         from .semantic import _env_model_name, embed_symbols
 
-        if (
-            not args.force
-            and store.get_meta("vector_model_id") == _env_model_name()
-            and store.get_meta("vector_fingerprint") == store.fingerprint()
-        ):
+        model_name = _env_model_name()
+        if not args.force and store.vectors_current(model_name):
             print("Embeddings already current.")
             return 0
-        n = embed_symbols(store, [s for s in store.all_symbols() if s.parse_ok])
+        n = embed_symbols(
+            store, [s for s in store.all_symbols() if s.parse_ok], model_name, force=args.force
+        )
         store.commit()
-        print(f"Embedded {n} symbols with {_env_model_name()}.")
+        print(f"Embedded {n} symbols with {model_name}.")
     elif args.command == "search":
         from importlib import import_module
 

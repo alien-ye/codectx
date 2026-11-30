@@ -203,6 +203,10 @@ class Store:
         self._arity_cache = {}
         self._receiver_names = {}
         self._methods = None
+        self._java_package = {}
+        self._java_wildcards = defaultdict(list)
+        self._py_reexports = {}
+        self._py_reexports_by_tail = defaultdict(list)
         self.by_id = {s.id: s for s in self._symbols}
         self.by_file = defaultdict(list)
         self.by_name = defaultdict(list)
@@ -215,9 +219,36 @@ class Store:
             self.by_name[s.name].append(s)
             self.by_qname[s.qualified_name].append(s)
             self.by_file_qname[s.file_path, s.qualified_name].append(s)
+            if (
+                s.canonical_name
+                and s.file_path.endswith(".java")
+                and s.file_path not in self._java_package
+            ):
+                suffix = "." + s.qualified_name
+                if s.canonical_name.endswith(suffix):
+                    self._java_package[s.file_path] = s.canonical_name[: -len(suffix)]
+                elif s.canonical_name == s.qualified_name:
+                    self._java_package[s.file_path] = ""
         for r in self._refs:
             self.outgoing[r.file_path, r.source_qualifier].append(r)
             self.incoming[r.target_name].append(r)
+            if r.kind == "imports":
+                if r.file_path.endswith(".java") and r.alias == "*" and r.target_qualified:
+                    self._java_wildcards[r.file_path].append(r.target_qualified)
+                elif (
+                    (r.file_path == "__init__.py" or r.file_path.endswith("/__init__.py"))
+                    and r.target_qualified
+                    and r.alias
+                ):
+                    pkg = (
+                        r.file_path[: -len("/__init__.py")].replace("/", ".")
+                        if r.file_path.endswith("/__init__.py")
+                        else ""
+                    )
+                    exported = f"{pkg}.{r.alias}" if pkg else r.alias
+                    if exported != r.target_qualified:
+                        self._py_reexports[exported] = r.target_qualified
+                        self._py_reexports_by_tail[r.alias].append(exported)
 
     def _write_check(self, metadata=False, *, changed=True):
         if self.readonly:
@@ -327,6 +358,62 @@ class Store:
             self._methods = MethodResolver(self)
         return self._methods
 
+    def _match_canonical(self, candidates, name, python):
+        matched = [
+            s
+            for s in candidates
+            if s.canonical_name
+            and s.file_path.endswith(".py") == python
+            and (s.canonical_name == name or (python and s.canonical_name.endswith("." + name)))
+        ]
+        if matched or not python or not self._py_reexports:
+            return matched
+        tail = name.rsplit(".", 1)[-1]
+        frontier = [
+            k
+            for k in self._py_reexports_by_tail.get(tail, ())
+            if k == name or k.endswith("." + name)
+        ]
+        seen = set(frontier)
+        targets = set()
+        for _ in range(4):
+            if not frontier:
+                break
+            nxt = []
+            for key in frontier:
+                target = self._py_reexports[key]
+                targets.add(target)
+                if target in self._py_reexports and target not in seen:
+                    seen.add(target)
+                    nxt.append(target)
+            frontier = nxt
+        if not targets:
+            return []
+        return [
+            s
+            for s in candidates
+            if s.canonical_name
+            and s.file_path.endswith(".py")
+            and any(s.canonical_name == t or s.canonical_name.endswith("." + t) for t in targets)
+        ]
+
+    def _java_scope_candidates(self, candidates, file_path, name):
+        local = [s for s in candidates if s.file_path == file_path]
+        if local:
+            return local
+        pkg = self._java_package.get(file_path, "")
+        pkg_target = f"{pkg}.{name}" if pkg else name
+        same_pkg = [s for s in candidates if s.canonical_name == pkg_target]
+        if same_pkg:
+            return same_pkg
+        wildcards = self._java_wildcards.get(file_path)
+        if wildcards:
+            wild_targets = {f"{wp}.{name}" for wp in wildcards}
+            wild = [s for s in candidates if s.canonical_name in wild_targets]
+            if wild:
+                return wild
+        return candidates
+
     def type_candidates(self, name, file):
         python = file.endswith(".py")
         candidates = [
@@ -335,12 +422,9 @@ class Store:
             if s.kind == "class" and s.file_path.endswith(".py") == python
         ]
         if "." in name:
-            return [
-                s
-                for s in candidates
-                if s.canonical_name == name
-                or (python and s.canonical_name and s.canonical_name.endswith("." + name))
-            ]
+            return self._match_canonical(candidates, name, python)
+        if not python:
+            return self._java_scope_candidates(candidates, file, name)
         local = [s for s in candidates if s.file_path == file]
         return local or candidates
 
@@ -353,21 +437,15 @@ class Store:
             and (ref.receiver_type or "").startswith("builtins.")
         ):
             return (), "builtin_receiver"
-        if ref.kind == "calls" and (
+        if (ref.kind == "calls" or ref.evidence == "method_reference") and (
             ref.receiver_type or ref.receiver in {"self", "this", "super", "super()"}
         ):
             return self.methods.resolve(ref)
         candidates = self.by_name.get(ref.target_name, ())
         if ref.target_qualified:
-            name = ref.target_qualified
-            python = ref.file_path.endswith(".py")
-            candidates = [
-                s
-                for s in candidates
-                if s.canonical_name
-                and s.file_path.endswith(".py") == python
-                and (s.canonical_name == name or (python and s.canonical_name.endswith("." + name)))
-            ]
+            candidates = self._match_canonical(
+                candidates, ref.target_qualified, ref.file_path.endswith(".py")
+            )
         if ref.kind in {"extends", "implements", "anonymous_base"}:
             candidates = [
                 s
@@ -389,6 +467,18 @@ class Store:
                     if not prefix:
                         break
                     prefix = prefix.rpartition(".")[0]
+        java_scoped = False
+        if (
+            not ref.target_qualified
+            and ref.file_path.endswith(".java")
+            and (
+                ref.kind in {"extends", "implements", "anonymous_base"}
+                or ref.target_kind == "class"
+            )
+        ):
+            scoped = self._java_scope_candidates(candidates, ref.file_path, ref.target_name)
+            java_scoped = len(scoped) < len(candidates)
+            candidates = scoped
         if (
             ref.receiver
             and ref.kind == "calls"
@@ -430,7 +520,9 @@ class Store:
             return candidates, "qualified"
         if ref.arity is not None:
             return candidates, "arity_match"
-        return candidates, "exact" if len(self.by_name[ref.target_name]) == 1 else "name_match"
+        if len(self.by_name[ref.target_name]) == 1:
+            return candidates, "exact"
+        return candidates, "scope_match" if java_scoped else "name_match"
 
     def refs_to_name(self, name):
         return self.incoming.get(name, [])
@@ -554,8 +646,26 @@ class Store:
     def fingerprint(self):
         digest = hashlib.sha256()
         for symbol in self._symbols:
+            if not symbol.parse_ok:
+                continue
+            file_rec = self._files.get(symbol.file_path)
+            if file_rec:
+                digest.update(file_rec.content_hash.encode())
+                digest.update(b"\0")
             digest.update(jsonl([symbol]))
         return digest.hexdigest()
+
+    def vectors_current(self, model_id):
+        if self.get_meta("vector_model_id") != model_id:
+            return False
+        if self.get_meta("vector_fingerprint") != self.fingerprint():
+            return False
+        expected = sum(1 for s in self._symbols if s.parse_ok)
+        if self.get_meta("vector_count") != expected:
+            return False
+        vector_dir = self.index_dir / "vectors"
+        matrix_path = vector_dir / (_safe_filename(model_id) + ".npy")
+        return (vector_dir / "ids.jsonl").exists() and matrix_path.exists()
 
     def stats(self):
         return dict(

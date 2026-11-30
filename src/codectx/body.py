@@ -9,10 +9,10 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .chunks import PARENT_CHARS, line_range, source_chunks
-from .tokens import query_tokens
+from .tokens import passage_terms, query_tokens
 
 DATABASE = "bodies.sqlite3"
-BODY_VERSION = 2
+BODY_VERSION = 3
 
 
 class BodyWriter:
@@ -20,13 +20,14 @@ class BodyWriter:
         self.db = db
         self.hashes = dict(db.execute("SELECT path, digest FROM files"))
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in {0, BODY_VERSION}:
+        if version not in {0, 2, BODY_VERSION}:
             raise RuntimeError(
                 f"Unsupported body index version {version}; rebuild with index --force --bodies."
             )
         if version != BODY_VERSION:
             # Schema and rows migrate in the same transaction as incremental writes.
-            db.execute("ALTER TABLE files ADD COLUMN source BLOB")
+            if version == 0:
+                db.execute("ALTER TABLE files ADD COLUMN source BLOB")
             db.execute("DROP TABLE passages")
             _create_passages(db)
             self.hashes = {}
@@ -52,12 +53,15 @@ class BodyWriter:
         line_starts = [0, *(i + 1 for i, byte in enumerate(data) if byte == 10)]
         for chunk in source_chunks(source, path, symbols):
             start, end = line_range(line_starts, chunk.start, chunk.end)
+            body_text = data[chunk.start : chunk.end].decode()
+            terms = passage_terms(path, chunk.scope, chunk.context, body_text)
             last = self.db.execute(
-                "INSERT INTO passages(body,scope,path,start_line,end_line,context,start_byte,end_byte,parent_start,parent_end) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO passages(body,scope,terms,path,start_line,end_line,context,start_byte,end_byte,parent_start,parent_end) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (
-                    data[chunk.start : chunk.end].decode(),
+                    body_text,
                     chunk.scope,
+                    terms,
                     path,
                     start,
                     end,
@@ -84,7 +88,7 @@ class BodyWriter:
 
 def _create_passages(db):
     db.execute(
-        "CREATE VIRTUAL TABLE passages USING fts5(body,scope,path UNINDEXED,start_line UNINDEXED,"
+        "CREATE VIRTUAL TABLE passages USING fts5(body,scope,terms,path UNINDEXED,start_line UNINDEXED,"
         "end_line UNINDEXED,context UNINDEXED,start_byte UNINDEXED,end_byte UNINDEXED,"
         "parent_start UNINDEXED,parent_end UNINDEXED, tokenize='porter unicode61')"
     )
@@ -165,7 +169,7 @@ def search_bodies(index_dir, query, k=10, *, expand=False):
             rows = db.execute(
                 "SELECT path,start_line,end_line,body,scope,context,start_byte,end_byte,parent_start,parent_end "
                 "FROM passages WHERE passages MATCH ? "
-                "ORDER BY bm25(passages,1,1), path, start_line LIMIT ?",
+                "ORDER BY bm25(passages,1.0,1.0,0.6), path, start_line LIMIT ?",
                 (match, k),
             )
             hits = [Passage(*row) for row in rows]

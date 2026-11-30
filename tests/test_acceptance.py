@@ -267,3 +267,41 @@ def test_partial_reference_view_preserves_full_index(repo):
     a = HybridSearcher(partial).search("user controller")
     b = HybridSearcher(complete).search("user controller")
     assert [(h.symbol_id, h.score) for h in a] == [(h.symbol_id, h.score) for h in b]
+
+
+def test_equal_length_edit_reembeds_and_reuses_unchanged(tmp_path, capsys, monkeypatch):
+    from codectx import semantic
+    from codectx.semantic import SemanticSearcher
+
+    (tmp_path / "a.py").write_text("def f(): return 1\n")
+    (tmp_path / "b.py").write_text("def g(): return 2\n")
+    assert main(["index", str(tmp_path)]) == 0
+    assert main(["embed", str(tmp_path)]) == 0
+    assert main(["embed", str(tmp_path)]) == 0
+    assert "Embeddings already current." in capsys.readouterr().out
+
+    # Equal-length body edit keeps SymbolRecord fields identical but changes file content_hash.
+    (tmp_path / "a.py").write_text("def f(): return 9\n")
+    assert main(["index", str(tmp_path)]) == 0
+    assert Store.open(tmp_path).get_vectors() is not None  # b.py survives
+    assert not Store.open(tmp_path).vectors_current(semantic._env_model_name())
+
+    encoded_docs = []
+    real_model = semantic._load_model(semantic._env_model_name())
+
+    class RecordingModel:
+        dim = real_model.dim
+
+        def encode(self, docs, **kwargs):
+            encoded_docs.extend(docs)
+            return real_model.encode(docs, **kwargs)
+
+    monkeypatch.setattr(semantic, "_load_model", lambda _name: RecordingModel())
+    capsys.readouterr()
+    assert main(["embed", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "Embeddings already current." not in out
+    assert len(encoded_docs) == 1 and "f" in encoded_docs[0]
+    got_ids, _, _ = Store.open(tmp_path).get_vectors()
+    assert len(got_ids) == 2
+    assert SemanticSearcher(Store.open(tmp_path)).search("f")

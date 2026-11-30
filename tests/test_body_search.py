@@ -308,3 +308,35 @@ def test_nested_definitions_and_anonymous_java_scopes(tmp_path):
     assert search_bodies(db, "nested_sentinel")[0].scope == "outer.inner"
     assert "<anonymous@" in search_bodies(db, "anonymous_sentinel")[0].scope
     assert search_bodies(db, "anonymous_sentinel")[0].scope.endswith(".run")
+
+
+def test_body_splits_camel_and_snake_and_upgrades_v2(tmp_path):
+    import sqlite3
+
+    (tmp_path / "clients" / "NetworkClient.java").parent.mkdir(parents=True)
+    (tmp_path / "clients" / "NetworkClient.java").write_text(
+        "class NetworkClient { boolean canSendInFlight() { return inFlightRequests > 0; } }\n"
+    )
+    (tmp_path / "slice_utils.py").write_text(
+        "def compute_window():\n    negative_slice_step = -1\n    return negative_slice_step\n"
+    )
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    db = tmp_path / ".codectx"
+    assert search_bodies(db, "flight requests")[0].scope == "NetworkClient.canSendInFlight"
+    assert search_bodies(db, "network client")[0].path == "clients/NetworkClient.java"
+    assert search_bodies(db, "negative step")[0].scope == "compute_window"
+
+    # Simulate a v2 body database and confirm clean migration to v3.
+    with sqlite3.connect(db / DATABASE) as conn:
+        conn.execute("DROP TABLE passages")
+        conn.execute(
+            "CREATE VIRTUAL TABLE passages USING fts5(body,scope,path UNINDEXED,"
+            "start_line UNINDEXED,end_line UNINDEXED,context UNINDEXED,"
+            "start_byte UNINDEXED,end_byte UNINDEXED,parent_start UNINDEXED,"
+            "parent_end UNINDEXED, tokenize='porter unicode61')"
+        )
+        conn.execute("PRAGMA user_version=2")
+    with pytest.raises(RuntimeError, match="upgrade"):
+        search_bodies(db, "flight requests")
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    assert search_bodies(db, "flight requests")[0].scope == "NetworkClient.canSendInFlight"

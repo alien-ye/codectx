@@ -8,7 +8,7 @@ from .body import DATABASE, body_writer
 from .extract import extract_and_persist
 from .store import FileRecord
 
-EXTRACTION_VERSIONS = {"python": 2, "java": 1, "groovy": 1}
+EXTRACTION_VERSIONS = {"python": 3, "java": 2, "groovy": 1}
 SUPPORTED_CODE_EXTENSIONS = {".py", ".java", ".groovy"}
 DEFAULT_SKIP_DIRS = {
     ".git",

@@ -26,6 +26,19 @@ def _bound(name, bindings):
 
 _CONTAINERS = {"dict", "list", "set", "frozenset", "tuple"}
 _BUILTIN_CONTAINERS = {"builtins." + name for name in _CONTAINERS}
+_ABSTRACT_TYPING = {
+    "Any",
+    "Callable",
+    "Iterable",
+    "Iterator",
+    "Mapping",
+    "MutableMapping",
+    "MutableSequence",
+    "Optional",
+    "Sequence",
+    "Type",
+    "Union",
+}
 _LITERAL_TYPES = {
     "dictionary": "dict",
     "dictionary_comprehension": "dict",
@@ -43,22 +56,55 @@ def _type_name(name, bindings):
     return _bound(name, bindings) or name or None
 
 
-def _annotation_type(annotation, data, bindings):
-    if not annotation or not annotation.named_children:
+def _resolve_annotation_node(node, data, bindings):
+    if not node:
         return None
-    node = annotation.named_children[0]
-    if node.type in {"generic_type", "subscript"}:
-        name = _type_name(_dotted(node.named_children[0], data), bindings)
-        return name if name in _BUILTIN_CONTAINERS else None
+    if node.type == "type" and node.named_children:
+        node = node.named_children[0]
+    if node.type == "none":
+        return None
+    if node.type == "binary_operator":
+        items = [c for c in node.named_children if c.type != "none"]
+        resolved = [t for c in items if (t := _resolve_annotation_node(c, data, bindings))]
+        unique = list(dict.fromkeys(resolved))
+        return unique[0] if len(unique) == 1 else None
+    if node.type in {"generic_type", "subscript"} and node.named_children:
+        base = _type_name(_dotted(node.named_children[0], data), bindings)
+        if base in {"Optional", "typing.Optional", "Union", "typing.Union"}:
+            params = [
+                c
+                for child in node.named_children[1:]
+                for c in (child.named_children if child.type == "type_parameter" else [child])
+            ]
+            resolved = [t for p in params if (t := _resolve_annotation_node(p, data, bindings))]
+            unique = list(dict.fromkeys(resolved))
+            return unique[0] if len(unique) == 1 else None
+        if base in _BUILTIN_CONTAINERS:
+            return base
+        if (
+            base
+            and base.rsplit(".", 1)[-1] not in _ABSTRACT_TYPING
+            and not base.startswith("typing.")
+        ):
+            return base
+        return None
     if node.type == "string":
         with contextlib.suppress(ValueError, SyntaxError):
             name = ast.literal_eval(node_text(node, data))
             if isinstance(name, str) and all(part.isidentifier() for part in name.split(".")):
                 return _type_name(name, bindings)
-    return _type_name(_dotted(node, data), bindings)
+        return None
+    dotted = _dotted(node, data)
+    return _type_name(dotted, bindings) if dotted and dotted != "None" else None
 
 
-def _value_type(node, data, bindings, receivers):
+def _annotation_type(annotation, data, bindings):
+    if not annotation or not annotation.named_children:
+        return None
+    return _resolve_annotation_node(annotation.named_children[0], data, bindings)
+
+
+def _value_type(node, data, bindings, receivers, return_types=None, scope=None):
     while node and node.type == "parenthesized_expression" and node.named_child_count == 1:
         node = node.named_children[0]
     if node is None:
@@ -66,9 +112,25 @@ def _value_type(node, data, bindings, receivers):
     if node.type in _LITERAL_TYPES:
         return "builtins." + _LITERAL_TYPES[node.type]
     if node.type == "call":
-        name = _type_name(_dotted(node.child_by_field_name("function"), data), bindings)
+        fn = node.child_by_field_name("function")
+        dotted = _dotted(fn, data)
+        name = _type_name(dotted, bindings)
         if name and (name in _BUILTIN_CONTAINERS or name.rsplit(".", 1)[-1][:1].isupper()):
             return name
+        if return_types:
+            if dotted in return_types:
+                return return_types[dotted]
+            if fn and fn.type == "attribute":
+                obj = _dotted(fn.child_by_field_name("object"), data)
+                attr = node_text(fn.child_by_field_name("attribute"), data)
+                if scope and obj == scope.instance and scope.qname:
+                    owner = scope.qname.rpartition(".")[0]
+                    if f"{owner}.{attr}" in return_types:
+                        return return_types[f"{owner}.{attr}"]
+                elif obj_type := receivers.get(obj):
+                    cls_short = obj_type.rsplit(".", 1)[-1]
+                    if f"{cls_short}.{attr}" in return_types:
+                        return return_types[f"{cls_short}.{attr}"]
         return None
     return receivers.get(_dotted(node, data))
 
@@ -196,6 +258,7 @@ def analyze(source, file_path):
     package = ".".join(path.parent.parts)
     module = package if path.name == "__init__" else ".".join(path.parts)
     classes = []
+    return_types = {}
     stack = [(tree.root_node, _Scope(), {}, {})]
     while stack:
         node, scope, bindings, receiver_types = stack.pop()
@@ -319,6 +382,10 @@ def analyze(source, file_path):
                                     evidence="metaclass" if metaclass else None,
                                 )
                             )
+            if typ == "function_definition" and ret:
+                ret_type = _annotation_type(ret, data, bindings)
+                if ret_type:
+                    return_types[qname] = ret_type
             bindings[name] = None
             bindings = bindings.copy()
             receiver_types = {}
@@ -331,6 +398,70 @@ def analyze(source, file_path):
                     annotation = param.child_by_field_name("type")
                     receiver_types[local] = _annotation_type(annotation, data, bindings)
                     bindings[local] = None
+        elif typ in {
+            "if_statement",
+            "elif_clause",
+            "else_clause",
+            "with_statement",
+            "for_statement",
+            "while_statement",
+            "try_statement",
+            "except_clause",
+            "finally_clause",
+        }:
+            bindings = bindings.copy()
+            receiver_types = receiver_types.copy()
+            if typ == "with_statement":
+                for child in node.named_children:
+                    if child.type == "with_clause":
+                        for item in child.named_children:
+                            for pat in item.named_children if item.type == "with_item" else ():
+                                if pat.type == "as_pattern" and len(pat.named_children) >= 2:
+                                    expr, target = pat.named_children[0], pat.named_children[-1]
+                                    ident = (
+                                        target.named_children[0]
+                                        if target.type == "as_pattern_target"
+                                        and target.named_children
+                                        else target
+                                    )
+                                    if ident.type == "identifier":
+                                        local = node_text(ident, data)
+                                        receiver_types[local] = _value_type(
+                                            expr,
+                                            data,
+                                            bindings,
+                                            receiver_types,
+                                            return_types,
+                                            scope,
+                                        )
+                                        bindings[local] = None
+            elif typ in {"if_statement", "elif_clause"}:
+                cond = node.child_by_field_name("condition")
+                conseq = node.child_by_field_name("consequence")
+                if cond and conseq and cond.type == "call":
+                    fn = cond.child_by_field_name("function")
+                    args = cond.child_by_field_name("arguments")
+                    if (
+                        fn
+                        and node_text(fn, data) == "isinstance"
+                        and args
+                        and len(args.named_children) == 2
+                    ):
+                        var_name = _dotted(args.named_children[0], data)
+                        narrowed = _type_name(_dotted(args.named_children[1], data), bindings)
+                        if var_name and narrowed:
+                            conseq_receivers = receiver_types.copy()
+                            conseq_receivers[var_name] = narrowed
+                            for child in reversed(node.named_children):
+                                stack.append(
+                                    (
+                                        child,
+                                        scope,
+                                        bindings,
+                                        conseq_receivers if child == conseq else receiver_types,
+                                    )
+                                )
+                            continue
         elif typ == "assignment" and scope.kind in {"module", "class"}:
             left = node.child_by_field_name("left")
             if left and left.type == "identifier":
@@ -361,20 +492,23 @@ def analyze(source, file_path):
                     )
                 )
                 annotation = node.child_by_field_name("type")
-                inferred = None
-                if direct:
-                    inferred = (
-                        _annotation_type(annotation, data, bindings)
-                        if annotation
-                        else _value_type(
-                            node.child_by_field_name("right"), data, bindings, receiver_types
-                        )
+                inferred = (
+                    _annotation_type(annotation, data, bindings)
+                    if annotation
+                    else _value_type(
+                        node.child_by_field_name("right"),
+                        data,
+                        bindings,
+                        receiver_types,
+                        return_types,
+                        scope,
                     )
+                )
                 if scope.kind == "class" and local.isidentifier() and annotation and direct:
                     scope.fields.declared[local] = inferred
                 attr = scope.attribute(local)
-                if attr and prefix.endswith(".__init__"):
-                    if annotation and direct:
+                if attr and prefix.endswith(".__init__") and direct:
+                    if annotation:
                         scope.fields.declared[attr] = inferred
                     else:
                         scope.fields.initialized[attr] = inferred
@@ -400,7 +534,9 @@ def analyze(source, file_path):
                     "calls",
                     line,
                     receiver=receiver,
-                    receiver_type=_value_type(obj, data, bindings, receiver_types),
+                    receiver_type=_value_type(
+                        obj, data, bindings, receiver_types, return_types, scope
+                    ),
                     target_qualified=bound,
                 )
                 refs.append(ref)
