@@ -6,15 +6,17 @@ K1, B = 1.5, 0.75
 
 
 class BM25Index:
-    def __init__(self):
+    def __init__(self, k1=K1, b=B):
+        self.k1 = k1
+        self.b = b
         self.postings = defaultdict(lambda: array("I"))
         self.doc_len = []
         self.avgdl = 0
         self.n_docs = 0
 
     @classmethod
-    def build(cls, docs):
-        index = cls()
+    def build(cls, docs, k1=K1, b=B):
+        index = cls(k1=k1, b=b)
         for i, doc in enumerate(docs):
             index.doc_len.append(len(doc))
             for term, tf in Counter(doc).items():
@@ -35,6 +37,6 @@ class BM25Index:
             idf = self.idf(term)
             postings = self.postings.get(term, array("I"))
             for i, tf in zip(postings[::2], postings[1::2], strict=True):
-                denom = tf + K1 * (1 - B + B * self.doc_len[i] / (self.avgdl or 1))
-                scores[i] += idf * tf * (K1 + 1) / denom
+                denom = tf + self.k1 * (1 - self.b + self.b * self.doc_len[i] / (self.avgdl or 1))
+                scores[i] += idf * tf * (self.k1 + 1) / denom
         return sorted(scores.items(), key=lambda x: (-x[1], x[0]))[:k]

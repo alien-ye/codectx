@@ -160,33 +160,27 @@ class Example {
 
 
 def test_upgrade_old_records_then_noop(tmp_path):
+    import sqlite3
+
     root = tmp_path
     db = root / ".codectx"
     old = make_store(
         root, {"a.py": 'def f(x): return getattr(x, "member")\n', "b.py": "def g(): pass\n"}
     )
-    for filename, drop in [
-        ("files", {"extraction_version"}),
-        ("symbols", {"canonical_name", "arity", "variadic", "override_signature"}),
-    ]:
-        path = db / f"{filename}.jsonl"
-        rows = [json.loads(line) for line in path.read_bytes().splitlines()]
-        for row in rows:
-            for key in drop:
-                row.pop(key)
-        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    (db / "refs.jsonl").write_text(
-        json.dumps(
-            {
-                "source_qualifier": "f",
-                "target_name": "getattr",
-                "kind": "calls",
-                "line": 1,
-                "file_path": "a.py",
-            }
+    with sqlite3.connect(db / "index.sqlite3") as conn:
+        conn.execute("UPDATE files SET extraction_version = 0")
+        conn.execute(
+            "UPDATE symbols SET canonical_name = NULL, arity = NULL, variadic = 0, override_signature = NULL"
         )
-        + "\n"
-    )
+        conn.execute("DELETE FROM refs")
+        conn.execute(
+            "INSERT INTO refs(id, file_id, src_q_id, target_name, kind_id, line, col, res_id, candidate_count) "
+            "SELECT 1, f.id, "
+            "(SELECT id FROM strings WHERE val = 'f'), 'getattr', "
+            "(SELECT id FROM strings WHERE val = 'calls'), 1, NULL, "
+            "(SELECT id FROM strings WHERE val = 'unresolved'), 0 "
+            "FROM files f WHERE f.path = 'a.py'"
+        )
     assert len(Store.open(root).all_refs()) == 1
     assert index_files(Store.open(root), root).reindexed == 2
     new = Store.open(root)
@@ -196,6 +190,15 @@ def test_upgrade_old_records_then_noop(tmp_path):
     before = {p: p.stat().st_mtime_ns for p in db.iterdir()}
     assert index_files(new, root).unchanged == 2
     assert before == {p: p.stat().st_mtime_ns for p in db.iterdir()}
+
+    # Unsupported legacy FORMAT_VERSION=2 raises until index --force rebuilds to v3.
+    manifest = json.loads((db / "manifest.json").read_text())
+    manifest["format_version"] = 2
+    (db / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(RuntimeError, match="index --force"):
+        Store.open(root)
+    assert main(["index", str(root), "--force"]) == 0
+    assert Store.open(root).get_meta("format_version") == 3
 
 
 def test_local_and_field_receivers(tmp_path):
@@ -371,3 +374,114 @@ def custom():
         ("custom", "scratch", "receiver_match"),
     }
     assert not graph.callers(store, graph.resolve_symbol(store, "Custom.sort").id)
+
+
+def test_java_wildcards_generics_return_types_and_method_refs(tmp_path):
+    store = make_store(
+        tmp_path,
+        {
+            "api/Repo.java": "package api; public interface Repo { void save(int x); }",
+            "api/Box.java": "package api; public class Box<T> { public void open() {} }",
+            "other/Repo.java": "package other; public interface Repo { void save(int x); }",
+            "api/Client.java": """package api;
+import java.util.*;
+import java.util.function.IntConsumer;
+class Client implements Repo {
+  Repo fieldRepo;
+  Repo getRepo() { return fieldRepo; }
+  public void save(int x) {}
+  void use(Box<String> box) {
+    box.open();
+    fieldRepo.save(1);
+    getRepo().save(2);
+    var local = getRepo();
+    local.save(3);
+    IntConsumer fn = fieldRepo::save;
+  }
+}""",
+            "app/WildUser.java": """package app;
+import api.*;
+class WildUser {
+  void call(Repo r) { r.save(1); }
+}""",
+        },
+    )
+    assert targets(store, graph.supertypes, "Client") == {("api/Repo.java", "Repo", "scope_match")}
+    assert targets(store, graph.supertypes, "WildUser") == set()
+    wild_callees = targets(store, graph.callees, "WildUser.call")
+    assert ("api/Repo.java", "Repo.save", "polymorphic") in wild_callees
+    assert ("other/Repo.java", "Repo.save", "polymorphic") not in wild_callees
+    client_use = graph.callees(store, graph.resolve_symbol(store, "Client.use").id)
+    assert any(
+        h.target
+        and h.target.qualified_name == "Box.open"
+        and h.ref.resolution_kind == "receiver_match"
+        for h in client_use
+    )
+    save_hops = [h for h in client_use if h.target and h.target.qualified_name == "Client.save"]
+    assert {h.ref.line for h in save_hops} >= {10, 11, 13, 14}
+    assert any(h.ref.evidence == "method_reference" and h.ref.line == 14 for h in save_hops)
+
+
+def test_python_reexports_optional_blocks_and_return_types(tmp_path):
+    store = make_store(
+        tmp_path,
+        {
+            "src/pkg/_impl.py": """class Repo:
+    def save(self): pass
+class Noise:
+    def save(self): pass
+""",
+            "src/pkg/__init__.py": "from ._impl import Repo\n",
+            "app.py": """from typing import Optional
+from pkg import Repo
+
+def make_repo() -> Repo:
+    return Repo()
+
+def use(a: Optional[Repo], b: Repo | None, c):
+    a.save()
+    b.save()
+    made = make_repo()
+    made.save()
+    with Repo() as ctx:
+        ctx.save()
+    if isinstance(c, Repo):
+        c.save()
+    else:
+        c.save()
+""",
+        },
+    )
+    hits = graph.callees(store, graph.resolve_symbol(store, "use").id)
+    by_line = {}
+    for h in hits:
+        if h.ref.kind == "calls" and h.target:
+            by_line.setdefault(h.ref.line, set()).add(
+                (h.target.qualified_name, h.ref.resolution_kind)
+            )
+    for line in (8, 9, 11, 13, 15):
+        assert by_line[line] == {("Repo.save", "receiver_match")}
+    assert ("Noise.save", "name_match") in by_line[17]
+
+
+def test_context_prioritizes_trusted_callees_over_subtype_fanout(tmp_path):
+    store = make_store(
+        tmp_path,
+        {
+            "pool.py": """class BufferPool:
+    def wake_waiters(self):
+        return "woke"
+""",
+            "acc.py": """from pool import BufferPool
+class BaseAcc:
+    def __init__(self, pool: BufferPool):
+        self.pool = pool
+    def close(self):
+        self.pool.wake_waiters()
+"""
+            + "".join(f"class SubAcc{i}(BaseAcc):\n    pass\n" for i in range(10)),
+        },
+    )
+    pack = build_context(store, "BaseAcc", root=tmp_path, token_budget=180, graph_depth=1, k=2)
+    assert "BufferPool.wake_waiters" in pack.text

@@ -7,7 +7,7 @@ Built from [the detailed design specification](DESIGN.md) as a clean-room implem
 ## Features
 
 - **Multi-signal symbol retrieval:** Combines identifier-aware BM25 (`lexical`), `model2vec` static embeddings (`semantic`, default `minishlab/potion-code-16M-v2`), and Reciprocal Rank Fusion (`hybrid`, automatically bypassing subtype boosts when a query matches an indexed name or qualified name).
-- **Opt-in implementation passage search (`--mode body`):** Indexes AST-bounded source passages (up to 48 lines per block, tagged with enclosing symbol scope) into SQLite FTS5 (`bodies.sqlite3`) for intra-method logic queries without loading the symbol store or embeddings.
+- **Opt-in implementation passage search (`--mode body`):** Indexes syntax-aware source passages (up to 2,000 characters, with enclosing symbol and control-flow context) into SQLite FTS5 (`bodies.sqlite3`) for intra-method logic queries without loading the symbol store or embeddings.
 - **Tree-sitter static semantics & honest graph provenance:**
   - Java `package` / `import` scoping, anonymous classes, annotations, method references, overload `/arity` and `@line:byte` selectors.
   - Python relative/alias imports (`from .pkg import Foo as Bar`), decorators, metaclasses, and straight-line local/parameter type bindings.
@@ -92,6 +92,12 @@ codectx context 'validate incoming request' /path/to/repo --tokens 4000 --depth 
 # Implementation-passage context pack from SQLite FTS5
 codectx context 'negative indexing' /path/to/repo --mode body --tokens 2000
 ```
+
+Body passages use the Java or Python Tree-sitter syntax tree to keep complete statements and control-flow blocks together within a **2,000-character source budget**. Larger blocks split at child statements. Oversized expressions, malformed syntax and best-effort Groovy use bounded text fallback. UTF-8 byte offsets distinguish multiple Java methods on the same line.
+
+Each passage carries up to 512 characters of enclosing class, method and condition headers with source line numbers. Body context output expands a hit to its enclosing method or block when that source is at most 6,000 characters and the rendered result fits the remaining output budget. It skips hits already covered by an emitted range and otherwise falls back to the original passage. Source snapshots live in SQLite, so expansion uses the indexed version of the file.
+
+Run `codectx index /path/to/repo --bodies` to transactionally upgrade an older body index. Unchanged source files receive the new chunks during that run, and subsequent runs resume incremental updates. Character limits are initial defaults. Body and symbol-scope fields use equal FTS5 weights, avoiding the previous 4× name boost on small chunks. The existing `--tokens` output limit uses the project's estimate of four characters per token.
 
 ### 5. Diagnostics & differential coverage
 
