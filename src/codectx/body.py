@@ -9,7 +9,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from .chunks import PARENT_CHARS, line_range, source_chunks
+from .chunks import CHUNK_CHARS, CONTEXT_CHARS, PARENT_CHARS, line_range, source_chunks
+from .config import load_config
 from .ranking import path_penalty, rrf_weights, saturate_by_file
 from .tokens import passage_terms, query_tokens
 
@@ -18,8 +19,13 @@ BODY_VERSION = 4
 
 
 class BodyWriter:
-    def __init__(self, db):
+    def __init__(
+        self, db, *, chunk_chars=CHUNK_CHARS, parent_chars=PARENT_CHARS, context_chars=CONTEXT_CHARS
+    ):
         self.db = db
+        self.chunk_chars = chunk_chars
+        self.parent_chars = parent_chars
+        self.context_chars = context_chars
         self.hashes = dict(db.execute("SELECT path, digest FROM files"))
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version not in {0, 2, 3, BODY_VERSION}:
@@ -59,7 +65,14 @@ class BodyWriter:
             "INSERT INTO files(path,digest,source) VALUES(?,?,?)",
             (path, digest, zlib.compress(data, 3)),
         ).lastrowid
-        for chunk in source_chunks(source, path, symbols):
+        for chunk in source_chunks(
+            source,
+            path,
+            symbols,
+            chunk_chars=self.chunk_chars,
+            parent_chars=self.parent_chars,
+            context_chars=self.context_chars,
+        ):
             start, end = line_range(line_starts, chunk.start, chunk.end)
             body_text = data[chunk.start : chunk.end].decode()
             terms = passage_terms(path, chunk.scope, chunk.context, body_text)
@@ -110,7 +123,8 @@ def _create_tables(db):
 
 
 @contextmanager
-def body_writer(directory, rebuild=False):
+def body_writer(directory, rebuild=False, *, config=None):
+    cfg = config or load_config(index_dir=directory)
     path = directory / DATABASE
     directory.mkdir(parents=True, exist_ok=True)
     temp = None
@@ -126,7 +140,12 @@ def body_writer(directory, rebuild=False):
                 )
                 _create_tables(db)
                 db.execute(f"PRAGMA user_version={BODY_VERSION}")
-            yield BodyWriter(db)
+            yield BodyWriter(
+                db,
+                chunk_chars=cfg.chunk_chars,
+                parent_chars=cfg.parent_chars,
+                context_chars=cfg.context_chars,
+            )
         if temp:
             os.replace(temp, path)
     except sqlite3.Error as exc:
@@ -158,8 +177,9 @@ class Passage:
         return f"## {self.path}:{self.start_line}-{self.end_line}{owner}\n{context}```\n{self.body}\n```\n\n"
 
 
-def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False):
+def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False, config=None, root=None):
     directory = Path(index_dir).resolve()
+    cfg = config or load_config(root, directory)
     path = directory / DATABASE
     if not path.exists():
         raise RuntimeError("No body index. Run codectx index with --bodies first.")
@@ -197,7 +217,9 @@ def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False):
             if hybrid and (directory / "vectors" / "chunks.meta.json").exists():
                 from .semantic import search_chunk_vectors
 
-                sem_hits = search_chunk_vectors(directory, query, state[0], fetch)
+                sem_hits = search_chunk_vectors(
+                    directory, query, state[0], fetch, model_name=cfg.model_name, root=root
+                )
                 if sem_hits:
                     sem_ranks = {cid: idx for idx, (cid, _) in enumerate(sem_hits)}
                     missing = [cid for cid in sem_ranks if cid not in row_map]
@@ -211,7 +233,8 @@ def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False):
                             batch,
                         ):
                             row_map[row[0]] = row[1:]
-            w_lex, w_sem = rrf_weights(query) if sem_ranks else (1.0, 0.0)
+            w_lex, w_sem = rrf_weights(query, cfg) if sem_ranks else (1.0, 0.0)
+            rrf_k = cfg.rrf_k
             q_terms = list(terms)
             scored = []
             for cid in fts_ranks.keys() | sem_ranks.keys():
@@ -219,17 +242,18 @@ def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False):
                     continue
                 score = 0.0
                 if cid in fts_ranks:
-                    score += w_lex / (60 + fts_ranks[cid] + 1)
+                    score += w_lex / (rrf_k + fts_ranks[cid] + 1)
                 if cid in sem_ranks:
-                    score += w_sem / (60 + sem_ranks[cid] + 1)
+                    score += w_sem / (rrf_k + sem_ranks[cid] + 1)
                 file_path = row_map[cid][0]
-                score *= path_penalty(file_path, q_terms)
+                score *= path_penalty(file_path, q_terms, cfg)
                 scored.append((score, cid, file_path))
             scored.sort(key=lambda item: (-item[0], item[2], row_map[item[1]][1]))
             decayed = saturate_by_file(
                 scored,
                 lambda item: item[0],
                 lambda item: item[2],
+                decay=cfg.file_saturation_decay,
                 threshold=1,
             )[:k]
             sources = {}
@@ -267,10 +291,10 @@ def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False):
                 if (
                     expand
                     and (parent_start, parent_end) != (start_byte, end_byte)
-                    and parent_end - parent_start <= PARENT_CHARS * 4
+                    and parent_end - parent_start <= cfg.parent_chars * 4
                 ):
                     text = data[parent_start:parent_end].decode()
-                    if text and len(text) <= PARENT_CHARS:
+                    if text and len(text) <= cfg.parent_chars:
                         first = data[:parent_start].count(b"\n") + 1
                         last = first + text.count("\n") - int(text.endswith("\n"))
                         parent = replace(

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import graph
+from .config import load_config
 from .context import ContextPack, PackedSymbol, _pack_priority, _render_symbol
 
 _HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
@@ -147,11 +148,16 @@ def map_diff_to_symbols(store, diff_files):
     return matched, unmapped
 
 
-def build_diff_context(store, root, *, rev=None, graph_depth=1, token_budget=8000, log_limit=10):
+def build_diff_context(
+    store, root, *, rev=None, graph_depth=None, token_budget=None, log_limit=10, config=None
+):
     """Build a debug context pack from git diff, affected symbol graph, and recent git log."""
+    root = Path(root).resolve()
+    cfg = config or load_config(root or store.root, store.index_dir)
+    graph_depth = cfg.graph_depth if graph_depth is None else graph_depth
+    token_budget = cfg.token_budget if token_budget is None else token_budget
     if token_budget < 1 or graph_depth < 0:
         raise ValueError("Token budget must be positive and depth nonnegative")
-    root = Path(root).resolve()
     scope, diff_files = parse_git_diff(root, rev)
     matched, unmapped = map_diff_to_symbols(store, diff_files)
     touched_paths = [df.path for df in diff_files]
@@ -202,14 +208,16 @@ def build_diff_context(store, root, *, rev=None, graph_depth=1, token_budget=800
     neighbors.sort(key=_pack_priority)
 
     for p in [*seeds, *neighbors]:
-        block = _render_symbol(p, root, store)
+        block = _render_symbol(p, root, store, max_snippet_lines=cfg.max_snippet_lines)
         if p.symbol.id in diff_map and diff_map[p.symbol.id].hunks:
             hunk_block = "```diff\n" + "\n".join(diff_map[p.symbol.id].hunks[:3]) + "\n```\n"
             block = block + hunk_block + "\n"
         if len(text) + len(block) > budget:
             truncated = True
             if p.source != "search":
-                skel = _render_symbol(p, root, store, skeleton_only=True)
+                skel = _render_symbol(
+                    p, root, store, skeleton_only=True, max_snippet_lines=cfg.max_snippet_lines
+                )
                 if len(text) + len(skel) <= budget:
                     text += skel
                     counts[p.source] += 1

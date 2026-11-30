@@ -34,13 +34,17 @@ def is_symbol_query(query):
     return any(_SYMBOL_QUERY_RE.search(tok) or tok[:1].isupper() for tok in tokens)
 
 
-def rrf_weights(query):
+def rrf_weights(query, config=None):
     """Return (lexical_weight, semantic_weight) tuned for symbol vs natural-language queries."""
-    return (0.7, 0.3) if is_symbol_query(query) else (0.5, 0.5)
+    sym_w = config.symbol_rrf_weights if config is not None else (0.7, 0.3)
+    nl_w = config.nl_rrf_weights if config is not None else (0.5, 0.5)
+    return sym_w if is_symbol_query(query) else nl_w
 
 
-def path_penalty(file_path, query_terms):
+def path_penalty(file_path, query_terms, config=None):
     """Down-weight test/example/re-export boilerplate unless the query explicitly asks for it."""
+    test_pen = config.test_path_penalty if config is not None else 0.45
+    reexport_pen = config.reexport_path_penalty if config is not None else 0.65
     p = PurePosixPath(file_path)
     parts_lower = {part.lower() for part in p.parts[:-1]}
     name = p.name
@@ -48,9 +52,9 @@ def path_penalty(file_path, query_terms):
     if not (query_set & _TEST_QUERY_WORDS) and (
         parts_lower & _TEST_PATH_PARTS or _TEST_FILE_RE.match(name)
     ):
-        return 0.45
+        return test_pen
     if name in _REEXPORT_FILES and not (query_set & {"init", "package"}):
-        return 0.65
+        return reexport_pen
     return 1.0
 
 

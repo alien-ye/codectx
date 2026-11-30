@@ -76,7 +76,15 @@ class Chunk:
     parent_end: int
 
 
-def source_chunks(source, path, symbols):
+def source_chunks(
+    source,
+    path,
+    symbols,
+    *,
+    chunk_chars=CHUNK_CHARS,
+    parent_chars=PARENT_CHARS,
+    context_chars=CONTEXT_CHARS,
+):
     """Partition source by definitions and statements, splitting oversized leaves as text.
 
     Offsets are UTF-8 bytes, as in the symbol index. The size budget counts characters.
@@ -150,25 +158,25 @@ def source_chunks(source, path, symbols):
                 header = data[node.start_byte : body.start_byte].decode().strip()
                 if header:
                     headers = (*headers, f"line {node.start_point.row + 1}: {header}")
-        context = "\n".join(headers)[-CONTEXT_CHARS:]
+        context = "\n".join(headers)[-context_chars:]
         # Always give methods separate passages, even in a small class or module.
         container = node and node.type in _CONTAINERS
         if node and node.type == "block":
             container = any(c.type in _CLASSES | _FUNCTIONS for c in node.named_children)
         if node and contains_definition(node):
             container = True
-        if node and node.type in _FUNCTIONS and len(text) <= PARENT_CHARS:
+        if node and node.type in _FUNCTIONS and len(text) <= parent_chars:
             parent = (start, end)
-        if len(text) <= CHUNK_CHARS and not container:
+        if len(text) <= chunk_chars and not container:
             yield Chunk(start, end, scope, context, *parent)
             continue
         if (
             node
-            and len(text) <= PARENT_CHARS
+            and len(text) <= parent_chars
             and node.type in _STRUCTURAL
             and (
                 node.type not in {"block", "constructor_body"}
-                or len(data[parent[0] : parent[1]].decode()) > PARENT_CHARS
+                or len(data[parent[0] : parent[1]].decode()) > parent_chars
             )
         ):
             parent = (start, end)
@@ -180,12 +188,12 @@ def source_chunks(source, path, symbols):
             # Line-aware fallback also bounds a single long string or malformed expression.
             pending = ""
             for line in text.splitlines(keepends=True):
-                if pending and len(pending) + len(line) > CHUNK_CHARS:
+                if pending and len(pending) + len(line) > chunk_chars:
                     stop = offset + len(pending.encode())
                     yield Chunk(offset, stop, scope, context, *parent)
                     offset, pending = stop, ""
-                while len(line) > CHUNK_CHARS:
-                    piece, line = line[:CHUNK_CHARS], line[CHUNK_CHARS:]
+                while len(line) > chunk_chars:
+                    piece, line = line[:chunk_chars], line[chunk_chars:]
                     stop = offset + len(piece.encode())
                     yield Chunk(offset, stop, scope, context, *parent)
                     offset = stop
@@ -210,7 +218,7 @@ def source_chunks(source, path, symbols):
             structural = child and (child.type in _STRUCTURAL or contains_definition(child))
             if grouped and not structural and grouped[-1][2] is None:
                 previous = grouped[-1]
-                if len(data[previous[0] : b].decode()) <= CHUNK_CHARS:
+                if len(data[previous[0] : b].decode()) <= chunk_chars:
                     grouped[-1] = (previous[0], b, None, scope, headers, parent)
                     continue
             grouped.append(task if structural else (a, b, None, scope, headers, parent))

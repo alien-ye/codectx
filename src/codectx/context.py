@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import graph
+from .config import load_config
 from .hybrid import search_hybrid
 
 CHARS_PER_TOKEN = 4
@@ -29,7 +30,7 @@ class ContextPack:
     sources: dict
 
 
-def _render_symbol(p, root, store, *, skeleton_only=False):
+def _render_symbol(p, root, store, *, skeleton_only=False, max_snippet_lines=MAX_SNIPPET_LINES):
     s = p.symbol
     lines = [f"## {s.qualified_name}  ({s.kind})  {s.file_path}:{s.start_line}"]
     if s.signature:
@@ -46,10 +47,10 @@ def _render_symbol(p, root, store, *, skeleton_only=False):
                 source = path.read_text(errors="replace").splitlines()[
                     s.start_line - 1 : s.end_line
                 ]
-                lines.extend(["```", *source[:MAX_SNIPPET_LINES]])
-                if len(source) > MAX_SNIPPET_LINES:
+                lines.extend(["```", *source[:max_snippet_lines]])
+                if len(source) > max_snippet_lines:
                     lines.append(
-                        f"    // ... ({len(source) - MAX_SNIPPET_LINES} more lines truncated)"
+                        f"    // ... ({len(source) - max_snippet_lines} more lines truncated)"
                     )
                 lines.append("```")
             except OSError:
@@ -79,12 +80,17 @@ def _pack_priority(p):
     return (3, 0 if p.source == "callee" else 1, -p.score)
 
 
-def build_context(store, query, *, root=None, token_budget=8000, graph_depth=1, k=10):
+def build_context(
+    store, query, *, root=None, token_budget=None, graph_depth=None, k=10, config=None
+):
+    cfg = config or load_config(root or store.root, store.index_dir)
+    token_budget = cfg.token_budget if token_budget is None else token_budget
+    graph_depth = cfg.graph_depth if graph_depth is None else graph_depth
     if token_budget < 1 or graph_depth < 0:
         raise ValueError("Token budget must be positive and depth nonnegative")
     seeds = [
         PackedSymbol(store.symbol_by_id(h.symbol_id), "search", score=h.score)
-        for h in search_hybrid(store, query, k)
+        for h in search_hybrid(store, query, k, config=cfg)
     ]
     seeds = [p for p in seeds if p.symbol and p.symbol.parse_ok]
     if not seeds:
@@ -121,11 +127,13 @@ def build_context(store, query, *, root=None, token_budget=8000, graph_depth=1, 
     counts = Counter()
     truncated = len(header) > budget
     for p in packed:
-        block = _render_symbol(p, root, store)
+        block = _render_symbol(p, root, store, max_snippet_lines=cfg.max_snippet_lines)
         if len(text) + len(block) > budget:
             truncated = True
             if p.source != "search":
-                skel = _render_symbol(p, root, store, skeleton_only=True)
+                skel = _render_symbol(
+                    p, root, store, skeleton_only=True, max_snippet_lines=cfg.max_snippet_lines
+                )
                 if len(text) + len(skel) <= budget:
                     text += skel
                     counts[p.source] += 1

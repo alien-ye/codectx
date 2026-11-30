@@ -9,13 +9,12 @@ from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from .config import load_config
 from .store import _safe_filename, atomic
 
-DEFAULT_MODEL_NAME = "minishlab/potion-code-16M-v2"
 
-
-def _env_model_name():
-    return os.environ.get("CODECTX_MODEL_NAME", DEFAULT_MODEL_NAME)
+def _env_model_name(root=None, index_dir=None):
+    return load_config(root, index_dir).model_name
 
 
 def _compose_doc(sym):
@@ -141,7 +140,7 @@ def _encode_docs_cached(index_dir, docs, model_name, work_path, *, force=False):
 
 
 def embed_symbols(store, symbols, model_name=None, *, force=False):
-    name = model_name or _env_model_name()
+    name = model_name or _env_model_name(store.root, store.index_dir)
     directory = store.index_dir / "vectors"
     directory.mkdir(parents=True, exist_ok=True)
     work = directory / ".embedding-work.npy"
@@ -171,12 +170,12 @@ def _chunk_vector_paths(index_dir, model_name):
     )
 
 
-def chunks_vectors_current(index_dir, model_name=None):
+def chunks_vectors_current(index_dir, model_name=None, root=None):
     index_dir = Path(index_dir)
     body_db = index_dir / "bodies.sqlite3"
     if not body_db.exists():
         return True
-    name = model_name or _env_model_name()
+    name = model_name or _env_model_name(root, index_dir)
     vec_path, ids_path, norms_path, meta_path = _chunk_vector_paths(index_dir, name)
     if not (vec_path.exists() and ids_path.exists() and norms_path.exists() and meta_path.exists()):
         return False
@@ -192,14 +191,14 @@ def chunks_vectors_current(index_dir, model_name=None):
     return state is not None and meta.get("generation") == state[0] and meta.get("count") == count
 
 
-def embed_chunks(index_dir, model_name=None, *, force=False):
+def embed_chunks(index_dir, model_name=None, *, force=False, root=None):
     import numpy as np
 
     index_dir = Path(index_dir)
     body_db = index_dir / "bodies.sqlite3"
     if not body_db.exists():
         return 0, 0, 0
-    name = model_name or _env_model_name()
+    name = model_name or _env_model_name(root, index_dir)
     with closing(sqlite3.connect(body_db.as_uri() + "?mode=ro", uri=True)) as db:
         state = db.execute("SELECT generation FROM state WHERE id=1").fetchone()
         generation = state[0] if state else 0
@@ -256,11 +255,11 @@ def embed_chunks(index_dir, model_name=None, *, force=False):
     return len(chunk_ids), hits, new_count
 
 
-def search_chunk_vectors(index_dir, query, generation, k=30, model_name=None):
+def search_chunk_vectors(index_dir, query, generation, k=30, model_name=None, root=None):
     import numpy as np
 
     index_dir = Path(index_dir)
-    name = model_name or _env_model_name()
+    name = model_name or _env_model_name(root, index_dir)
     vec_path, ids_path, norms_path, meta_path = _chunk_vector_paths(index_dir, name)
     if not (vec_path.exists() and ids_path.exists() and meta_path.exists()):
         return None
@@ -293,7 +292,7 @@ class SemanticSearcher:
         if vectors is None:
             return
         self.ids, matrix, stored_name = vectors
-        name = model_name or _env_model_name()
+        name = model_name or _env_model_name(store.root, store.index_dir)
         if stored_name != name:
             raise RuntimeError(f"Stored model {stored_name} differs from {name}; run embed --force")
         self.model = _load_model(name)

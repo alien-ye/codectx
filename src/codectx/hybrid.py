@@ -2,6 +2,7 @@ import math
 import warnings
 from dataclasses import dataclass
 
+from .config import load_config
 from .graph import subtypes
 from .ranking import path_penalty, rrf_weights, saturate_by_file
 from .search import LexicalSearcher
@@ -20,12 +21,13 @@ class HybridHit:
 
 
 class HybridSearcher:
-    def __init__(self, store, lexical=None, semantic=None):
+    def __init__(self, store, lexical=None, semantic=None, *, config=None):
         self.store = store
-        self.lexical = lexical or LexicalSearcher(store)
+        self.config = config or load_config(store.root, store.index_dir)
+        self.lexical = lexical or LexicalSearcher(store, config=self.config)
         self.degraded_reason = None
         try:
-            self.semantic = semantic or SemanticSearcher(store)
+            self.semantic = semantic or SemanticSearcher(store, self.config.model_name)
         except RuntimeError as e:
             self.semantic = None
             self.degraded_reason = str(e)
@@ -39,7 +41,8 @@ class HybridSearcher:
             name = query.strip()
             boost = name not in self.store.by_name and name not in self.store.by_qname
         fetch = max(3 * k, 30)
-        w_lex, w_sem = rrf_weights(query)
+        w_lex, w_sem = rrf_weights(query, self.config)
+        rrf_k = self.config.rrf_k
         q_terms = query_tokens(query)
         lexical = {h.symbol_id: r for r, h in enumerate(self.lexical.search(query, fetch))}
         semantic = (
@@ -51,9 +54,9 @@ class HybridSearcher:
         for sid in sorted(lexical.keys() | semantic.keys()):
             score = 0.0
             if sid in lexical:
-                score += w_lex / (RRF_K + lexical[sid] + 1)
+                score += w_lex / (rrf_k + lexical[sid] + 1)
             if sid in semantic:
-                score += w_sem / (RRF_K + semantic[sid] + 1)
+                score += w_sem / (rrf_k + semantic[sid] + 1)
             s = self.store.symbol_by_id(sid)
             if boost:
                 if sid not in self._boosts:
@@ -64,13 +67,14 @@ class HybridSearcher:
                     )
                     self._boosts[sid] = math.log2(n + 1) if n else 1
                 score *= self._boosts[sid]
-            score *= path_penalty(s.file_path, q_terms)
+            score *= path_penalty(s.file_path, q_terms, self.config)
             raw_hits.append(HybridHit(sid, score, lexical.get(sid), semantic.get(sid)))
         raw_hits.sort(key=lambda h: (-h.score, h.symbol_id))
         decayed = saturate_by_file(
             raw_hits,
             lambda h: h.score,
             lambda h: self.store.symbol_by_id(h.symbol_id).file_path,
+            decay=self.config.file_saturation_decay,
             threshold=2,
         )
         final = [
@@ -80,5 +84,5 @@ class HybridSearcher:
         return sorted(final, key=lambda h: (-h.score, h.symbol_id))[:k]
 
 
-def search_hybrid(store, query, k=10):
-    return HybridSearcher(store).search(query, k)
+def search_hybrid(store, query, k=10, *, config=None):
+    return HybridSearcher(store, config=config).search(query, k)

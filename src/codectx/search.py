@@ -32,9 +32,16 @@ def build_symbol_doc(sym):
 class LexicalSearcher:
     """Reusable BM25; CLI cold cost includes constructing it."""
 
-    def __init__(self, store, include_errors=False):
+    def __init__(self, store, include_errors=False, *, config=None):
+        from .config import load_config
+
+        cfg = config or load_config(store.root, store.index_dir)
         self.symbols = [s for s in store.all_symbols() if s.parse_ok or include_errors]
-        self.index = BM25Index.build(build_symbol_doc(s) for s in self.symbols)
+        self.index = BM25Index.build(
+            (build_symbol_doc(s) for s in self.symbols),
+            k1=cfg.bm25_k1,
+            b=cfg.bm25_b,
+        )
 
     def search(self, query, k=10):
         terms = query_tokens(query)
@@ -48,5 +55,5 @@ class LexicalSearcher:
         ]
 
 
-def search_lexical(store, query, k=10, include_errors=False):
-    return LexicalSearcher(store, include_errors).search(query, k)
+def search_lexical(store, query, k=10, include_errors=False, *, config=None):
+    return LexicalSearcher(store, include_errors, config=config).search(query, k)

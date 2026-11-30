@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .body import DATABASE, body_writer
+from .config import load_config
 from .extract import extract_and_persist
 from .store import FileRecord
 
@@ -56,8 +57,9 @@ def content_hash(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def discover_files(root, *, exclude_dir=None):
+def discover_files(root, *, exclude_dir=None, extra_skip_dirs=()):
     root = Path(root).resolve()
+    skip_dirs = DEFAULT_SKIP_DIRS | set(extra_skip_dirs)
     result = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         capture_output=True,
@@ -80,7 +82,7 @@ def discover_files(root, *, exclude_dir=None):
                         (directory, pathspec.GitIgnoreSpec.from_lines(p.read_text().splitlines()))
                     )
             for p in sorted(directory.iterdir()):
-                if p == exclude_dir or p.is_symlink() or p.name in DEFAULT_SKIP_DIRS:
+                if p == exclude_dir or p.is_symlink() or p.name in skip_dirs:
                     continue
                 if any(
                     spec.match_file(p.relative_to(base).as_posix() + ("/" if p.is_dir() else ""))
@@ -94,7 +96,7 @@ def discover_files(root, *, exclude_dir=None):
 
         walk(root, [])
     for rel in sorted(set(paths)):
-        if not rel or any(part in DEFAULT_SKIP_DIRS for part in Path(rel).parts):
+        if not rel or any(part in skip_dirs for part in Path(rel).parts):
             continue
         p = root / rel
         if exclude_dir and p.is_relative_to(exclude_dir):
@@ -104,15 +106,16 @@ def discover_files(root, *, exclude_dir=None):
             yield DiscoveredFile(p, rel, p.suffix.lower())
 
 
-def index_files(store, root, *, extract_fn=None, bodies=False, rebuild_bodies=False):
+def index_files(store, root, *, extract_fn=None, bodies=False, rebuild_bodies=False, config=None):
     root = Path(root).resolve()
     if not root.is_dir():
         raise ValueError(f"Not a directory: {root}")
+    cfg = config or load_config(root, store.index_dir)
     enabled = bodies or (store.index_dir / DATABASE).exists()
-    writer = body_writer(store.index_dir, rebuild_bodies) if enabled else nullcontext()
+    writer = body_writer(store.index_dir, rebuild_bodies, config=cfg) if enabled else nullcontext()
     with writer as body:
         with store.batch_replacements() if extract_fn is None else nullcontext():
-            seen, stats = _scan_files(store, root, extract_fn, body)
+            seen, stats = _scan_files(store, root, extract_fn, body, skip_dirs=cfg.skip_dirs)
         store.root = root
         store.set_meta("last_index_root", str(root))
         store.commit()
@@ -121,11 +124,11 @@ def index_files(store, root, *, extract_fn=None, bodies=False, rebuild_bodies=Fa
         return stats
 
 
-def _scan_files(store, root, extract_fn, body):
+def _scan_files(store, root, extract_fn, body, *, skip_dirs=()):
     seen = set()
     new = changed = unchanged = code = skipped = 0
     exclude = store.index_dir if root in store.index_dir.parents else None
-    for f in discover_files(root, exclude_dir=exclude):
+    for f in discover_files(root, exclude_dir=exclude, extra_skip_dirs=skip_dirs):
         seen.add(f.rel_path)
         lang = detect_language(f.rel_path)
         try:
