@@ -343,3 +343,67 @@ def test_body_splits_camel_and_snake_and_upgrades_v2(tmp_path):
         search_bodies(db, "flight requests")
     assert main(["index", str(tmp_path), "--bodies"]) == 0
     assert search_bodies(db, "flight requests")[0].scope == "NetworkClient.canSendInFlight"
+
+
+def test_body_chunk_vectors_hybrid_concept_search(tmp_path, monkeypatch, capsys):
+    (tmp_path / "streams" / "topology_builder.py").parent.mkdir(parents=True)
+    (tmp_path / "streams" / "topology_builder.py").write_text(
+        "class StreamsBuilder:\n"
+        '    """Constructs dataflow DAG nodes."""\n'
+        "    def build_pipeline(self):\n"
+        "        return self\n"
+    )
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_topology.py").write_text(
+        "def test_pipeline():\n    # stream topology pipeline\n    assert True\n"
+    )
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    assert main(["embed", str(tmp_path), "--bodies"]) == 0
+
+    with monkeypatch.context() as patch:
+
+        def fail_store_load(*args, **kwargs):
+            pytest.fail("body search loaded the symbol store")
+
+        patch.setattr(Store, "_load", fail_store_load)
+        hits = search_bodies(tmp_path / ".codectx", "stream topology pipeline", hybrid=True)
+        assert hits
+        # Production implementation outranks test file due to path penalty + chunk vectors.
+        assert hits[0].path == "streams/topology_builder.py"
+        capsys.readouterr()
+        assert (
+            main(["search", "stream topology pipeline", str(tmp_path), "--mode", "body-hybrid"])
+            == 0
+        )
+        assert "streams/topology_builder.py" in capsys.readouterr().out
+
+
+def test_ranking_heuristics_path_penalty_saturation_and_symbol_alpha(tmp_path):
+    from codectx.ranking import is_symbol_query, rrf_weights
+    from codectx.search import search_lexical
+
+    assert is_symbol_query("QuerySet.__getitem__")
+    assert is_symbol_query("KafkaProducer partition")
+    assert not is_symbol_query("how does timeout work")
+    assert rrf_weights("KafkaProducer.partition") == (0.7, 0.3)
+    assert rrf_weights("how does cache timeout work") == (0.5, 0.5)
+
+    (tmp_path / "urls" / "resolvers.py").parent.mkdir(parents=True)
+    (tmp_path / "urls" / "resolvers.py").write_text(
+        "class Dispatcher:\n    def route(self): pass\n"
+    )
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_resolvers.py").write_text(
+        "def test_route(): pass\nclass TestRouter:\n    def route(self): pass\n"
+    )
+    assert main(["index", str(tmp_path)]) == 0
+    assert main(["embed", str(tmp_path)]) == 0
+    store = Store.open(tmp_path, readonly=True)
+
+    # File path stem ("resolvers") participates in symbol lexical BM25.
+    lex_hits = search_lexical(store, "url resolvers")
+    assert lex_hits and store.symbol_by_id(lex_hits[0].symbol_id).file_path == "urls/resolvers.py"
+
+    # Production Dispatcher.route outranks TestRouter.route on non-test query.
+    hyb_hits = HybridSearcher(store).search("route")
+    assert store.symbol_by_id(hyb_hits[0].symbol_id).file_path == "urls/resolvers.py"

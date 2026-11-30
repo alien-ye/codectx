@@ -21,7 +21,7 @@ def build_parser():
     p.add_argument("--repo")
     p.add_argument("--db")
     p.add_argument("--json", action="store_true")
-    for command in ("index", "symbols", "search", "embed", "graph", "context", "coverage"):
+    for command in ("index", "symbols", "search", "embed", "graph", "context", "diff", "coverage"):
         p = subs.add_parser(command)
         if command == "symbols":
             p.add_argument("file")
@@ -52,15 +52,27 @@ def build_parser():
             p.add_argument(
                 "--bodies", action="store_true", help="index source passages for body search"
             )
+        if command == "embed":
+            p.add_argument(
+                "--bodies", action="store_true", help="also embed body chunks for body-hybrid"
+            )
         if command == "search":
             p.add_argument(
-                "--mode", choices=("lexical", "semantic", "hybrid", "body"), default="lexical"
+                "--mode",
+                choices=("lexical", "semantic", "hybrid", "body", "body-hybrid"),
+                default="lexical",
             )
-        if command in {"graph", "context"}:
+        if command in {"graph", "context", "diff"}:
             p.add_argument("--depth", type=int, default=1)
-        if command == "context":
+        if command in {"context", "diff"}:
             p.add_argument("--tokens", type=int, default=8000)
-            p.add_argument("--mode", choices=("hybrid", "body"), default="hybrid")
+        if command == "context":
+            p.add_argument("--mode", choices=("hybrid", "body", "body-hybrid"), default="hybrid")
+        if command == "diff":
+            p.add_argument(
+                "--rev", help="git revision or range (default: working tree or HEAD~1..HEAD)"
+            )
+            p.add_argument("--log", type=int, default=10, help="recent git commits to include")
         if command == "coverage":
             p.add_argument("--sample", type=int, default=100)
     return parser
@@ -82,7 +94,7 @@ def dispatch(args):
     if getattr(args, "k", 1) < 1 or getattr(args, "depth", 0) < 0:
         raise ValueError("k must be positive and depth nonnegative")
     writable = args.command in {"index", "embed"}
-    if getattr(args, "mode", None) == "body":
+    if getattr(args, "mode", None) in {"body", "body-hybrid"}:
         return _print_passages(args, path)
     if writable:
         from filelock import FileLock
@@ -101,7 +113,9 @@ def _print_passages(args, path):
         raise ValueError("Token budget must be positive")
     printed = 0
     included = []
-    for hit in search_bodies(path, args.query, args.k, expand=budget is not None):
+    for hit in search_bodies(
+        path, args.query, args.k, expand=budget is not None, hybrid=args.mode == "body-hybrid"
+    ):
         block = hit.render()
         if budget is not None:
             if any(
@@ -169,17 +183,33 @@ def _dispatch_store(args, root, path, writable):
                 )
         return 0 if symbols else 1
     elif args.command == "embed":
-        from .semantic import _env_model_name, embed_symbols
+        from .semantic import (
+            _env_model_name,
+            chunks_vectors_current,
+            embed_chunks,
+            embed_symbols,
+        )
 
         model_name = _env_model_name()
-        if not args.force and store.vectors_current(model_name):
+        sym_ok = store.vectors_current(model_name)
+        want_bodies = args.bodies or (path / "vectors" / "chunks.meta.json").exists()
+        chunk_ok = (not want_bodies) or chunks_vectors_current(path, model_name)
+        if not args.force and sym_ok and chunk_ok:
             print("Embeddings already current.")
             return 0
-        n = embed_symbols(
-            store, [s for s in store.all_symbols() if s.parse_ok], model_name, force=args.force
-        )
-        store.commit()
-        print(f"Embedded {n} symbols with {model_name}.")
+        if args.force or not sym_ok:
+            n = embed_symbols(
+                store, [s for s in store.all_symbols() if s.parse_ok], model_name, force=args.force
+            )
+            store.commit()
+        else:
+            n = len([s for s in store.all_symbols() if s.parse_ok])
+        chunks_msg = ""
+        if want_bodies and (args.force or not chunk_ok):
+            nc, _, _ = embed_chunks(path, model_name, force=args.force)
+            if nc:
+                chunks_msg = f" and {nc} body chunks"
+        print(f"Embedded {n} symbols{chunks_msg} with {model_name}.")
     elif args.command == "search":
         from importlib import import_module
 
@@ -263,6 +293,23 @@ def _dispatch_store(args, root, path, writable):
             file=sys.stderr,
         )
         return 0 if pack.symbol_count else 1
+    elif args.command == "diff":
+        from .git_debug import build_diff_context
+
+        pack = build_diff_context(
+            store,
+            root,
+            rev=args.rev,
+            graph_depth=args.depth,
+            token_budget=args.tokens,
+            log_limit=args.log,
+        )
+        print(pack.text, end="")
+        print(
+            f"--- {pack.symbol_count} symbols, ~{pack.token_estimate} tokens, truncated={pack.truncated}, sources={pack.sources} ---",
+            file=sys.stderr,
+        )
+        return 0 if pack.text.strip() else 1
     elif args.command == "coverage":
         from dataclasses import asdict
 

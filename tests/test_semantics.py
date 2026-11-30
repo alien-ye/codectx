@@ -463,3 +463,25 @@ def use(a: Optional[Repo], b: Repo | None, c):
     for line in (8, 9, 11, 13, 15):
         assert by_line[line] == {("Repo.save", "receiver_match")}
     assert ("Noise.save", "name_match") in by_line[17]
+
+
+def test_context_prioritizes_trusted_callees_over_subtype_fanout(tmp_path):
+    store = make_store(
+        tmp_path,
+        {
+            "pool.py": """class BufferPool:
+    def wake_waiters(self):
+        return "woke"
+""",
+            "acc.py": """from pool import BufferPool
+class BaseAcc:
+    def __init__(self, pool: BufferPool):
+        self.pool = pool
+    def close(self):
+        self.pool.wake_waiters()
+"""
+            + "".join(f"class SubAcc{i}(BaseAcc):\n    pass\n" for i in range(10)),
+        },
+    )
+    pack = build_context(store, "BaseAcc", root=tmp_path, token_budget=180, graph_depth=1, k=2)
+    assert "BufferPool.wake_waiters" in pack.text

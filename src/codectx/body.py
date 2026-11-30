@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .chunks import PARENT_CHARS, line_range, source_chunks
+from .ranking import path_penalty, rrf_weights, saturate_by_file
 from .tokens import passage_terms, query_tokens
 
 DATABASE = "bodies.sqlite3"
@@ -157,7 +158,7 @@ class Passage:
         return f"## {self.path}:{self.start_line}-{self.end_line}{owner}\n{context}```\n{self.body}\n```\n\n"
 
 
-def search_bodies(index_dir, query, k=10, *, expand=False):
+def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False):
     directory = Path(index_dir).resolve()
     path = directory / DATABASE
     if not path.exists():
@@ -177,8 +178,9 @@ def search_bodies(index_dir, query, k=10, *, expand=False):
                 raise RuntimeError("Body index is out of date. Run codectx index --bodies again.")
             if not match or k <= 0:
                 return []
-            rows = db.execute(
-                "SELECT f.path, c.start_line, c.end_line, c.scope, c.context, "
+            fetch = max(3 * k, 30)
+            fts_rows = db.execute(
+                "SELECT c.id, f.path, c.start_line, c.end_line, c.scope, c.context, "
                 "c.start_byte, c.end_byte, c.parent_start, c.parent_end, f.source "
                 "FROM ("
                 "  SELECT rowid, bm25(passages,1.0,1.0,0.6) AS rank "
@@ -187,22 +189,64 @@ def search_bodies(index_dir, query, k=10, *, expand=False):
                 "JOIN chunks c ON c.id = hit.rowid "
                 "JOIN files f ON f.id = c.file_id "
                 "ORDER BY hit.rank, f.path, c.start_line",
-                (match, k),
-            )
+                (match, fetch),
+            ).fetchall()
+            row_map = {row[0]: row[1:] for row in fts_rows}
+            fts_ranks = {row[0]: idx for idx, row in enumerate(fts_rows)}
+            sem_ranks = {}
+            if hybrid and (directory / "vectors" / "chunks.meta.json").exists():
+                from .semantic import search_chunk_vectors
+
+                sem_hits = search_chunk_vectors(directory, query, state[0], fetch)
+                if sem_hits:
+                    sem_ranks = {cid: idx for idx, (cid, _) in enumerate(sem_hits)}
+                    missing = [cid for cid in sem_ranks if cid not in row_map]
+                    for start in range(0, len(missing), 500):
+                        batch = missing[start : start + 500]
+                        placeholders = ",".join("?" * len(batch))
+                        for row in db.execute(
+                            "SELECT c.id, f.path, c.start_line, c.end_line, c.scope, c.context, "
+                            "c.start_byte, c.end_byte, c.parent_start, c.parent_end, f.source "
+                            f"FROM chunks c JOIN files f ON f.id = c.file_id WHERE c.id IN ({placeholders})",
+                            batch,
+                        ):
+                            row_map[row[0]] = row[1:]
+            w_lex, w_sem = rrf_weights(query) if sem_ranks else (1.0, 0.0)
+            q_terms = list(terms)
+            scored = []
+            for cid in fts_ranks.keys() | sem_ranks.keys():
+                if cid not in row_map:
+                    continue
+                score = 0.0
+                if cid in fts_ranks:
+                    score += w_lex / (60 + fts_ranks[cid] + 1)
+                if cid in sem_ranks:
+                    score += w_sem / (60 + sem_ranks[cid] + 1)
+                file_path = row_map[cid][0]
+                score *= path_penalty(file_path, q_terms)
+                scored.append((score, cid, file_path))
+            scored.sort(key=lambda item: (-item[0], item[2], row_map[item[1]][1]))
+            decayed = saturate_by_file(
+                scored,
+                lambda item: item[0],
+                lambda item: item[2],
+                threshold=1,
+            )[:k]
             sources = {}
             hits = []
-            for (
-                file_path,
-                start_line,
-                end_line,
-                scope,
-                context,
-                start_byte,
-                end_byte,
-                parent_start,
-                parent_end,
-                compressed,
-            ) in rows:
+            for _, (_, cid, _file) in decayed:
+                (
+                    file_path,
+                    start_line,
+                    end_line,
+                    scope,
+                    context,
+                    start_byte,
+                    end_byte,
+                    parent_start,
+                    parent_end,
+                    compressed,
+                ) = row_map[cid]
                 data = sources.get(file_path)
                 if data is None:
                     data = zlib.decompress(compressed)

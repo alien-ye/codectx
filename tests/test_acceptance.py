@@ -300,7 +300,94 @@ def test_equal_length_edit_reembeds_and_reuses_unchanged(tmp_path, capsys, monke
     assert main(["embed", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "Embeddings already current." not in out
-    assert len(encoded_docs) == 1 and "f" in encoded_docs[0]
+    # Symbol doc unchanged on body-only edit -> vec_cache hits both symbols with 0 encode calls.
+    assert len(encoded_docs) == 0
     got_ids, _, _ = Store.open(tmp_path).get_vectors()
     assert len(got_ids) == 2
     assert SemanticSearcher(Store.open(tmp_path)).search("f")
+
+    # Changing f's docstring encodes only f (1 doc), reusing g from vec_cache.
+    (tmp_path / "a.py").write_text('def f():\n    """updated doc."""\n    return 9\n')
+    assert main(["index", str(tmp_path)]) == 0
+    encoded_docs.clear()
+    assert main(["embed", str(tmp_path)]) == 0
+    assert len(encoded_docs) == 1 and "updated doc" in encoded_docs[0]
+
+
+def test_git_branch_switch_and_line_shift_reuse_vector_cache(tmp_path, monkeypatch):
+    from codectx import semantic
+
+    (tmp_path / "a.py").write_text("def alpha():\n    return 'alpha_impl'\n")
+    (tmp_path / "b.py").write_text("def beta():\n    return 'beta_impl'\n")
+    subprocess.run(["git", "init", "-q", "-b", "main", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.email", "t@e.st"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-q", "-m", "init"], check=True)
+
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    assert main(["embed", str(tmp_path), "--bodies"]) == 0
+
+    encoded_docs = []
+    real_model = semantic._load_model(semantic._env_model_name())
+
+    class RecordingModel:
+        dim = real_model.dim
+
+        def encode(self, docs, **kwargs):
+            encoded_docs.extend(docs)
+            return real_model.encode(docs, **kwargs)
+
+    monkeypatch.setattr(semantic, "_load_model", lambda _name: RecordingModel())
+
+    # Switch to feature branch: change alpha and shift line numbers in b.py without changing beta().
+    subprocess.run(["git", "-C", str(tmp_path), "checkout", "-q", "-b", "feature"], check=True)
+    (tmp_path / "a.py").write_text("def alpha():\n    return 'feature_branch_impl'\n")
+    (tmp_path / "b.py").write_text("# shifted header\n\n\ndef beta():\n    return 'beta_impl'\n")
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-aq", "-m", "feature"], check=True)
+
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    assert main(["embed", str(tmp_path), "--bodies"]) == 0
+    # Only a.py's changed chunk (+ shifted b.py chunk context line number) are encoded; beta symbol is cached.
+    assert not any("def beta()" in d and "Scope:" not in d for d in encoded_docs)
+
+    # Switch back to main: 0 encode calls for both symbols AND body chunks!
+    subprocess.run(["git", "-C", str(tmp_path), "checkout", "-q", "main"], check=True)
+    encoded_docs.clear()
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    assert main(["embed", str(tmp_path), "--bodies"]) == 0
+    assert encoded_docs == []
+
+
+def test_diff_command_and_git_log_debug(tmp_path, capsys):
+    (tmp_path / "app.py").write_text(
+        "def helper(x):\n    return x + 1\n\ndef entry():\n    return helper(10)\n"
+    )
+    subprocess.run(["git", "init", "-q", "-b", "main", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.email", "t@e.st"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-q", "-m", "initial commit"], check=True)
+
+    # Modify helper in working tree without re-embedding.
+    (tmp_path / "app.py").write_text(
+        "def helper(x):\n    return x * 2\n\ndef entry():\n    return helper(10)\n"
+    )
+    assert main(["index", str(tmp_path)]) == 0
+    capsys.readouterr()
+    assert main(["diff", str(tmp_path), "--tokens", "2000"]) == 0
+    out = capsys.readouterr().out
+    assert "Recent Git Log" in out
+    assert "initial commit" in out
+    assert "## helper" in out
+    assert "return x * 2" in out
+    assert "## entry" in out and "[via caller" in out
+
+    # Commit change and test --rev HEAD~1..HEAD.
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "commit", "-aq", "-m", "fix helper math"], check=True
+    )
+    capsys.readouterr()
+    assert main(["diff", str(tmp_path), "--rev", "HEAD~1..HEAD"]) == 0
+    out2 = capsys.readouterr().out
+    assert "fix helper math" in out2 and "## helper" in out2

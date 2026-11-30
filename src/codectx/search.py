@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 
 from .bm25 import BM25Index
 from .tokens import query_tokens, split_identifier, tokenize
@@ -17,6 +18,12 @@ def build_symbol_doc(sym):
     for segment in sym.qualified_name.split("."):
         if segment != sym.name:
             doc.extend(split_identifier(segment))
+    path = PurePosixPath(sym.file_path)
+    for stem_tok in tokenize(path.stem):
+        doc.extend(split_identifier(stem_tok) * 2)
+    for part in path.parts[:-1][-3:]:
+        for dir_tok in tokenize(part):
+            doc.extend(split_identifier(dir_tok))
     doc.extend(t.lower() for t in tokenize(sym.signature or ""))
     doc.extend(t.lower() for t in tokenize(sym.docstring or ""))
     return doc

@@ -29,7 +29,7 @@ class ContextPack:
     sources: dict
 
 
-def _render_symbol(p, root, store):
+def _render_symbol(p, root, store, *, skeleton_only=False):
     s = p.symbol
     lines = [f"## {s.qualified_name}  ({s.kind})  {s.file_path}:{s.start_line}"]
     if s.signature:
@@ -39,7 +39,7 @@ def _render_symbol(p, root, store):
     for ref in store.refs_from(s.id):
         if ref.evidence == "dynamic_dispatch":
             lines.append(f"[dynamic_dispatch at {ref.file_path}:{ref.line} via {ref.target_name}]")
-    if root:
+    if root and not skeleton_only:
         path = (Path(root) / s.file_path).resolve()
         if path.is_relative_to(Path(root).resolve()):
             try:
@@ -59,6 +59,26 @@ def _render_symbol(p, root, store):
     return "\n".join(lines) + "\n\n"
 
 
+_TRUSTED_EDGES = {
+    "receiver_match",
+    "qualified",
+    "scope_match",
+    "arity_match",
+    "polymorphic",
+    "override_candidate",
+}
+
+
+def _pack_priority(p):
+    if p.source == "search":
+        return (0, -p.score)
+    if p.source in {"callee", "caller"} and p.via_edge_kind in _TRUSTED_EDGES:
+        return (1, 0 if p.source == "callee" else 1, -p.score)
+    if p.source in {"supertype", "subtype"}:
+        return (2, 0 if p.source == "supertype" else 1, -p.score)
+    return (3, 0 if p.source == "callee" else 1, -p.score)
+
+
 def build_context(store, query, *, root=None, token_budget=8000, graph_depth=1, k=10):
     if token_budget < 1 or graph_depth < 0:
         raise ValueError("Token budget must be positive and depth nonnegative")
@@ -73,18 +93,28 @@ def build_context(store, query, *, root=None, token_budget=8000, graph_depth=1, 
     seen = {p.symbol.id for p in seeds}
     for seed in seeds:
         operations = [
-            ("caller", graph.callers, graph_depth),
-            ("callee", graph.callees, graph_depth),
+            ("callee", graph.callees, graph_depth, None),
+            ("caller", graph.callers, graph_depth, None),
         ]
         if seed.symbol.kind == "class" and graph_depth:
-            operations += [("subtype", graph.subtypes, 10), ("supertype", graph.supertypes, 10)]
-        for source, fn, depth in operations:
+            operations += [
+                ("supertype", graph.supertypes, 10, 5),
+                ("subtype", graph.subtypes, 10, 5),
+            ]
+        for source, fn, depth, limit in operations:
+            added = 0
             for hop in fn(store, seed.symbol.id, depth):
                 if hop.target and hop.target.parse_ok and hop.target.id not in seen:
                     seen.add(hop.target.id)
-                    packed.append(PackedSymbol(hop.target, source, hop.ref.resolution_kind))
-    ranks = {"search": 0, "subtype": 1, "supertype": 2, "caller": 3, "callee": 4}
-    packed.sort(key=lambda p: (ranks[p.source], -p.score))
+                    packed.append(
+                        PackedSymbol(
+                            hop.target, source, hop.ref.resolution_kind, score=seed.score * 0.5
+                        )
+                    )
+                    added += 1
+                    if limit is not None and added >= limit:
+                        break
+    packed.sort(key=_pack_priority)
     budget = token_budget * 4
     header = f"# Context for: {query}\n\n"
     text = header[:budget]
@@ -94,6 +124,11 @@ def build_context(store, query, *, root=None, token_budget=8000, graph_depth=1, 
         block = _render_symbol(p, root, store)
         if len(text) + len(block) > budget:
             truncated = True
+            if p.source != "search":
+                skel = _render_symbol(p, root, store, skeleton_only=True)
+                if len(text) + len(skel) <= budget:
+                    text += skel
+                    counts[p.source] += 1
             continue  # A huge first symbol must not hide smaller useful ones.
         text += block
         counts[p.source] += 1
