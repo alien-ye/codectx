@@ -1,19 +1,22 @@
-"""Diffable store. Format 2 adds file-scoped refs and content-keyed vector identities."""
+"""SQLite-backed store with integer foreign keys and content-keyed vector identities."""
 
 import hashlib
 import json
 import os
 import re
+import sqlite3
 import time
 from collections import Counter, defaultdict
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import orjson
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 VECTORS_IDS_VERSION = 2
+INDEX_DB = "index.sqlite3"
 
 
 class Record:
@@ -114,6 +117,131 @@ def atomic_records(path, records):
     os.replace(temp, path)
 
 
+def _write_index_db(index_dir, files, symbols, refs):
+    index_dir.mkdir(parents=True, exist_ok=True)
+    path = index_dir / INDEX_DB
+    with NamedTemporaryFile(dir=index_dir, prefix=".index-", delete=False) as stream:
+        temp = Path(stream.name)
+    try:
+        db = sqlite3.connect(temp)
+        try:
+            db.execute("PRAGMA journal_mode=OFF")
+            db.execute("PRAGMA synchronous=OFF")
+            db.execute(
+                "CREATE TABLE files("
+                "id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, lang TEXT NOT NULL, "
+                "content_hash TEXT NOT NULL, mtime_ns INTEGER NOT NULL, size INTEGER NOT NULL, "
+                "extraction_version INTEGER NOT NULL DEFAULT 0)"
+            )
+            db.execute("CREATE TABLE strings(id INTEGER PRIMARY KEY, val TEXT NOT NULL UNIQUE)")
+            db.execute(
+                "CREATE TABLE symbols("
+                "id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id), "
+                "name TEXT NOT NULL, qualified_name TEXT NOT NULL, kind_id INTEGER NOT NULL REFERENCES strings(id), "
+                "start_line INTEGER NOT NULL, end_line INTEGER NOT NULL, "
+                "start_byte INTEGER NOT NULL, end_byte INTEGER NOT NULL, "
+                "signature TEXT, docstring TEXT, parent_id INTEGER, parse_ok INTEGER NOT NULL, "
+                "canonical_name TEXT, arity INTEGER, variadic INTEGER NOT NULL, override_signature TEXT)"
+            )
+            db.execute(
+                "CREATE TABLE refs("
+                "id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id), "
+                "src_q_id INTEGER NOT NULL REFERENCES strings(id), target_name TEXT NOT NULL, "
+                "kind_id INTEGER NOT NULL REFERENCES strings(id), line INTEGER, col INTEGER, "
+                "res_id INTEGER NOT NULL REFERENCES strings(id), candidate_count INTEGER NOT NULL, "
+                "source_start_byte INTEGER, tq_id INTEGER REFERENCES strings(id), "
+                "receiver TEXT, rt_id INTEGER REFERENCES strings(id), arity INTEGER, "
+                "ev_id INTEGER REFERENCES strings(id), tk_id INTEGER REFERENCES strings(id), alias TEXT)"
+            )
+            file_ids = {}
+            file_rows = []
+            for fid, rec in enumerate(files, 1):
+                file_ids[rec.path] = fid
+                file_rows.append(
+                    (
+                        fid,
+                        rec.path,
+                        rec.lang,
+                        rec.content_hash,
+                        rec.mtime_ns,
+                        rec.size,
+                        rec.extraction_version,
+                    )
+                )
+            db.executemany("INSERT INTO files VALUES(?,?,?,?,?,?,?)", file_rows)
+
+            string_ids = {}
+
+            def intern(val):
+                if val is None:
+                    return None
+                sid = string_ids.get(val)
+                if sid is None:
+                    sid = len(string_ids) + 1
+                    string_ids[val] = sid
+                return sid
+
+            sym_rows = [
+                (
+                    s.id,
+                    file_ids[s.file_path],
+                    s.name,
+                    s.qualified_name,
+                    intern(s.kind),
+                    s.start_line,
+                    s.end_line,
+                    s.start_byte,
+                    s.end_byte,
+                    s.signature,
+                    s.docstring,
+                    s.parent_id,
+                    int(s.parse_ok),
+                    s.canonical_name,
+                    s.arity,
+                    int(s.variadic),
+                    s.override_signature,
+                )
+                for s in symbols
+            ]
+            ref_rows = [
+                (
+                    rid,
+                    file_ids[r.file_path],
+                    intern(r.source_qualifier),
+                    r.target_name,
+                    intern(r.kind),
+                    r.line,
+                    r.column,
+                    intern(r.resolution_kind),
+                    r.candidate_count,
+                    r.source_start_byte,
+                    intern(r.target_qualified),
+                    r.receiver,
+                    intern(r.receiver_type),
+                    r.arity,
+                    intern(r.evidence),
+                    intern(r.target_kind),
+                    r.alias,
+                )
+                for rid, r in enumerate(refs, 1)
+            ]
+            db.executemany(
+                "INSERT INTO strings VALUES(?,?)",
+                [(sid, val) for val, sid in string_ids.items()],
+            )
+            db.executemany(
+                "INSERT INTO symbols VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", sym_rows
+            )
+            db.executemany("INSERT INTO refs VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", ref_rows)
+            db.execute(f"PRAGMA user_version={FORMAT_VERSION}")
+            db.commit()
+        finally:
+            db.close()
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def _safe_filename(model_id):
     return re.sub(r"[^A-Za-z0-9_.-]", "_", model_id)
 
@@ -144,22 +272,6 @@ class Store:
         return cls(index_dir, readonly=readonly, recover=recover)
 
     def _load(self, *, use_manifest_root):
-        strings = {}
-        pooled_fields = {
-            "path",
-            "file_path",
-            "lang",
-            "name",
-            "qualified_name",
-            "source_qualifier",
-            "target_name",
-            "kind",
-            "resolution_kind",
-            "content_hash",
-            "receiver",
-            "evidence",
-            "target_qualified",
-        }
         p = self.index_dir / "manifest.json"
         if p.exists():
             self._manifest = json.loads(p.read_bytes())
@@ -167,33 +279,128 @@ class Store:
                 raise RuntimeError("Unsupported index format; rebuild using index --force")
             if use_manifest_root:
                 self.root = Path(self._manifest.get("root", self.root))
-        for name, cls, attr in [
-            ("files", FileRecord, "_files"),
-            ("symbols", SymbolRecord, "_symbols"),
-            ("refs", RefRecord, "_refs"),
-        ]:
-            p = self.index_dir / f"{name}.jsonl"
-            if name == "refs" and self._ref_kinds == frozenset():
-                self._refs = []
-                continue
-            records = []
-            if p.exists():
-                with p.open("rb") as stream:
-                    for line in stream:
-                        if line.strip():
-                            value = orjson.loads(line)
-                            if (
-                                name == "refs"
-                                and self._ref_kinds is not None
-                                and value["kind"] not in self._ref_kinds
-                            ):
-                                continue
-                            for key in pooled_fields.intersection(value):
-                                text = value[key]
-                                if isinstance(text, str):
-                                    value[key] = strings.setdefault(text, text)
-                            records.append(cls.from_dict(value))
-            setattr(self, attr, {r.path: r for r in records} if name == "files" else records)
+        index_path = self.index_dir / INDEX_DB
+        if not index_path.exists():
+            if self._manifest:
+                raise RuntimeError("Missing index.sqlite3; rebuild using index --force")
+            return
+        try:
+            with closing(sqlite3.connect(index_path.as_uri() + "?mode=ro", uri=True)) as db:
+                if db.execute("PRAGMA user_version").fetchone()[0] != FORMAT_VERSION:
+                    raise RuntimeError("Unsupported index format; rebuild using index --force")
+                strings = dict(db.execute("SELECT id, val FROM strings"))
+                file_by_id = {}
+                files = {}
+                for fid, path, lang, content_hash, mtime_ns, size, ext_ver in db.execute(
+                    "SELECT id, path, lang, content_hash, mtime_ns, size, extraction_version FROM files"
+                ):
+                    file_by_id[fid] = path
+                    files[path] = FileRecord(path, lang, content_hash, mtime_ns, size, ext_ver)
+                self._files = files
+                self._symbols = [
+                    SymbolRecord(
+                        file_path=file_by_id[fid],
+                        name=name,
+                        qualified_name=qname,
+                        kind=strings[kind_id],
+                        start_line=start_line,
+                        end_line=end_line,
+                        start_byte=start_byte,
+                        end_byte=end_byte,
+                        signature=sig,
+                        docstring=doc,
+                        parent_id=parent_id,
+                        parse_ok=bool(parse_ok),
+                        id=sid,
+                        canonical_name=canonical,
+                        arity=arity,
+                        variadic=bool(variadic),
+                        override_signature=override_sig,
+                    )
+                    for (
+                        sid,
+                        fid,
+                        name,
+                        qname,
+                        kind_id,
+                        start_line,
+                        end_line,
+                        start_byte,
+                        end_byte,
+                        sig,
+                        doc,
+                        parent_id,
+                        parse_ok,
+                        canonical,
+                        arity,
+                        variadic,
+                        override_sig,
+                    ) in db.execute(
+                        "SELECT id, file_id, name, qualified_name, kind_id, start_line, end_line, "
+                        "start_byte, end_byte, signature, docstring, parent_id, parse_ok, "
+                        "canonical_name, arity, variadic, override_signature FROM symbols ORDER BY id"
+                    )
+                ]
+                if self._ref_kinds == frozenset():
+                    self._refs = []
+                else:
+                    query = (
+                        "SELECT file_id, src_q_id, target_name, kind_id, line, col, res_id, "
+                        "candidate_count, source_start_byte, tq_id, receiver, rt_id, arity, "
+                        "ev_id, tk_id, alias FROM refs"
+                    )
+                    params = ()
+                    if self._ref_kinds is not None:
+                        kind_ids = [sid for sid, val in strings.items() if val in self._ref_kinds]
+                        if not kind_ids:
+                            self._refs = []
+                            self._next_id = max((s.id for s in self._symbols), default=0) + 1
+                            return
+                        placeholders = ",".join("?" * len(kind_ids))
+                        query += f" WHERE kind_id IN ({placeholders})"
+                        params = tuple(kind_ids)
+                    self._refs = [
+                        RefRecord(
+                            source_qualifier=strings[src_q_id],
+                            target_name=target_name,
+                            kind=strings[kind_id],
+                            line=line,
+                            column=col,
+                            resolution_kind=strings[res_id],
+                            candidate_count=candidate_count,
+                            file_path=file_by_id[fid],
+                            source_start_byte=source_start_byte,
+                            target_qualified=strings.get(tq_id) if tq_id is not None else None,
+                            receiver=receiver,
+                            receiver_type=strings.get(rt_id) if rt_id is not None else None,
+                            arity=arity,
+                            evidence=strings.get(ev_id) if ev_id is not None else None,
+                            alias=alias,
+                            target_kind=strings.get(tk_id) if tk_id is not None else None,
+                        )
+                        for (
+                            fid,
+                            src_q_id,
+                            target_name,
+                            kind_id,
+                            line,
+                            col,
+                            res_id,
+                            candidate_count,
+                            source_start_byte,
+                            tq_id,
+                            receiver,
+                            rt_id,
+                            arity,
+                            ev_id,
+                            tk_id,
+                            alias,
+                        ) in db.execute(query, params)
+                    ]
+        except sqlite3.Error as exc:
+            raise RuntimeError(
+                f"Corrupt index database at {index_path}: {exc}. Rebuild using index --force"
+            ) from exc
         self._next_id = max((s.id for s in self._symbols), default=0) + 1
 
     def _rebuild_maps(self):
@@ -565,12 +772,14 @@ class Store:
             symbol_count=len(self._symbols),
             ref_count=len(self._refs),
         )
-        for name, records in [
-            ("files", sorted(self._files.values(), key=lambda r: r.path)),
-            ("symbols", self._symbols),
-            ("refs", self._refs),
-        ]:
-            atomic_records(self.index_dir / f"{name}.jsonl", records)
+        _write_index_db(
+            self.index_dir,
+            sorted(self._files.values(), key=lambda r: r.path),
+            self._symbols,
+            self._refs,
+        )
+        for legacy in ("files.jsonl", "symbols.jsonl", "refs.jsonl"):
+            (self.index_dir / legacy).unlink(missing_ok=True)
         atomic(self.index_dir / "manifest.json", json.dumps(self._manifest, indent=2).encode())
         self._next_id = len(self._symbols) + 1
         self._dirty = False
@@ -652,7 +861,7 @@ class Store:
             if file_rec:
                 digest.update(file_rec.content_hash.encode())
                 digest.update(b"\0")
-            digest.update(jsonl([symbol]))
+            digest.update(orjson.dumps(symbol.to_dict()))
         return digest.hexdigest()
 
     def vectors_current(self, model_id):

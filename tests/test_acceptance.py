@@ -45,8 +45,7 @@ def test_discovery_and_incremental(repo):
     assert "secret.env" not in store.get_files()
     assert not any("hidden" in s.name for s in store.all_symbols())
     before = {
-        name: (store.index_dir / name).read_bytes()
-        for name in ["files.jsonl", "symbols.jsonl", "refs.jsonl"]
+        name: (store.index_dir / name).read_bytes() for name in ["index.sqlite3", "manifest.json"]
     }
     result = index_files(store, root)
     assert result.indexed_files == result.reindexed == 0
@@ -101,8 +100,8 @@ def test_errors_recovery_and_readonly(repo):
     readonly = Store.open(root, readonly=True)
     with pytest.raises(RuntimeError):
         readonly.commit()
-    (store.index_dir / "symbols.jsonl").write_text("corrupt\n")
-    assert any(not c.ok for c in diagnose(root).checks if c.name.startswith("index_"))
+    (store.index_dir / "index.sqlite3").write_text("corrupt\n")
+    assert any(c.name == "index_integrity" and not c.ok for c in diagnose(root).checks)
     assert main(["index", str(root), "--force"]) == 0
     assert Store.open(root).symbols_by_name("main")
 
@@ -252,14 +251,14 @@ def test_partial_reference_view_preserves_full_index(repo):
     from codectx.semantic import embed_symbols
 
     root, store = repo
-    before = (store.index_dir / "refs.jsonl").read_bytes()
+    before = (store.index_dir / "index.sqlite3").read_bytes()
     partial = Store(store.index_dir, root, ref_kinds={"extends", "implements"})
     assert all(r.kind == "extends" for r in partial.all_refs())
     with pytest.raises(RuntimeError, match="Partial"):
         partial.delete_file("a.py")
     embed_symbols(partial, [s for s in partial.all_symbols() if s.parse_ok])
     partial.commit()
-    assert (store.index_dir / "refs.jsonl").read_bytes() == before
+    assert (store.index_dir / "index.sqlite3").read_bytes() == before
     complete = Store.open(root)
     assert complete.get_vectors() is not None
     from codectx.hybrid import HybridSearcher

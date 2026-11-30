@@ -160,33 +160,27 @@ class Example {
 
 
 def test_upgrade_old_records_then_noop(tmp_path):
+    import sqlite3
+
     root = tmp_path
     db = root / ".codectx"
     old = make_store(
         root, {"a.py": 'def f(x): return getattr(x, "member")\n', "b.py": "def g(): pass\n"}
     )
-    for filename, drop in [
-        ("files", {"extraction_version"}),
-        ("symbols", {"canonical_name", "arity", "variadic", "override_signature"}),
-    ]:
-        path = db / f"{filename}.jsonl"
-        rows = [json.loads(line) for line in path.read_bytes().splitlines()]
-        for row in rows:
-            for key in drop:
-                row.pop(key)
-        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    (db / "refs.jsonl").write_text(
-        json.dumps(
-            {
-                "source_qualifier": "f",
-                "target_name": "getattr",
-                "kind": "calls",
-                "line": 1,
-                "file_path": "a.py",
-            }
+    with sqlite3.connect(db / "index.sqlite3") as conn:
+        conn.execute("UPDATE files SET extraction_version = 0")
+        conn.execute(
+            "UPDATE symbols SET canonical_name = NULL, arity = NULL, variadic = 0, override_signature = NULL"
         )
-        + "\n"
-    )
+        conn.execute("DELETE FROM refs")
+        conn.execute(
+            "INSERT INTO refs(id, file_id, src_q_id, target_name, kind_id, line, col, res_id, candidate_count) "
+            "SELECT 1, f.id, "
+            "(SELECT id FROM strings WHERE val = 'f'), 'getattr', "
+            "(SELECT id FROM strings WHERE val = 'calls'), 1, NULL, "
+            "(SELECT id FROM strings WHERE val = 'unresolved'), 0 "
+            "FROM files f WHERE f.path = 'a.py'"
+        )
     assert len(Store.open(root).all_refs()) == 1
     assert index_files(Store.open(root), root).reindexed == 2
     new = Store.open(root)
@@ -196,6 +190,15 @@ def test_upgrade_old_records_then_noop(tmp_path):
     before = {p: p.stat().st_mtime_ns for p in db.iterdir()}
     assert index_files(new, root).unchanged == 2
     assert before == {p: p.stat().st_mtime_ns for p in db.iterdir()}
+
+    # Unsupported legacy FORMAT_VERSION=2 raises until index --force rebuilds to v3.
+    manifest = json.loads((db / "manifest.json").read_text())
+    manifest["format_version"] = 2
+    (db / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(RuntimeError, match="index --force"):
+        Store.open(root)
+    assert main(["index", str(root), "--force"]) == 0
+    assert Store.open(root).get_meta("format_version") == 3
 
 
 def test_local_and_field_receivers(tmp_path):

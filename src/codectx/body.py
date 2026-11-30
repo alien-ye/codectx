@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+import zlib
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -12,7 +13,7 @@ from .chunks import PARENT_CHARS, line_range, source_chunks
 from .tokens import passage_terms, query_tokens
 
 DATABASE = "bodies.sqlite3"
-BODY_VERSION = 3
+BODY_VERSION = 4
 
 
 class BodyWriter:
@@ -20,51 +21,55 @@ class BodyWriter:
         self.db = db
         self.hashes = dict(db.execute("SELECT path, digest FROM files"))
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in {0, 2, BODY_VERSION}:
+        if version not in {0, 2, 3, BODY_VERSION}:
             raise RuntimeError(
                 f"Unsupported body index version {version}; rebuild with index --force --bodies."
             )
         if version != BODY_VERSION:
             # Schema and rows migrate in the same transaction as incremental writes.
-            if version == 0:
-                db.execute("ALTER TABLE files ADD COLUMN source BLOB")
-            db.execute("DROP TABLE passages")
-            _create_passages(db)
+            db.execute("DROP TABLE IF EXISTS passages")
+            db.execute("DROP TABLE IF EXISTS chunks")
+            db.execute("DROP TABLE files")
+            _create_tables(db)
             self.hashes = {}
-            db.execute("DELETE FROM files")
             db.execute(f"PRAGMA user_version={BODY_VERSION}")
 
     def needs_update(self, path, digest):
         return self.hashes.get(path) != digest
 
     def remove(self, path):
+        row = self.db.execute("SELECT id FROM files WHERE path=?", (path,)).fetchone()
+        if not row:
+            return
+        fid = row[0]
         self.db.execute(
-            "DELETE FROM passages WHERE rowid BETWEEN "
-            "(SELECT first_row FROM files WHERE path=?) AND (SELECT last_row FROM files WHERE path=?)",
-            (path, path),
+            "DELETE FROM passages WHERE rowid IN (SELECT id FROM chunks WHERE file_id=?)",
+            (fid,),
         )
-        self.db.execute("DELETE FROM files WHERE path=?", (path,))
+        self.db.execute("DELETE FROM chunks WHERE file_id=?", (fid,))
+        self.db.execute("DELETE FROM files WHERE id=?", (fid,))
 
     def update(self, path, digest, source, symbols):
         if path in self.hashes:
             self.remove(path)
-        first = last = None
         data = source.encode()
         line_starts = [0, *(i + 1 for i, byte in enumerate(data) if byte == 10)]
+        fid = self.db.execute(
+            "INSERT INTO files(path,digest,source) VALUES(?,?,?)",
+            (path, digest, zlib.compress(data, 3)),
+        ).lastrowid
         for chunk in source_chunks(source, path, symbols):
             start, end = line_range(line_starts, chunk.start, chunk.end)
             body_text = data[chunk.start : chunk.end].decode()
             terms = passage_terms(path, chunk.scope, chunk.context, body_text)
-            last = self.db.execute(
-                "INSERT INTO passages(body,scope,terms,path,start_line,end_line,context,start_byte,end_byte,parent_start,parent_end) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            cid = self.db.execute(
+                "INSERT INTO chunks(file_id,start_line,end_line,scope,context,start_byte,end_byte,parent_start,parent_end) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
                 (
-                    body_text,
-                    chunk.scope,
-                    terms,
-                    path,
+                    fid,
                     start,
                     end,
+                    chunk.scope,
                     chunk.context,
                     chunk.start,
                     chunk.end,
@@ -72,9 +77,10 @@ class BodyWriter:
                     chunk.parent_end,
                 ),
             ).lastrowid
-            if first is None:
-                first = last
-        self.db.execute("INSERT INTO files VALUES(?,?,?,?,?)", (path, digest, first, last, data))
+            self.db.execute(
+                "INSERT INTO passages(rowid,body,scope,terms) VALUES(?,?,?,?)",
+                (cid, body_text, chunk.scope, terms),
+            )
 
     def finish(self, seen, generation):
         for path in self.hashes.keys() - seen:
@@ -86,11 +92,19 @@ class BodyWriter:
         )
 
 
-def _create_passages(db):
+def _create_tables(db):
     db.execute(
-        "CREATE VIRTUAL TABLE passages USING fts5(body,scope,terms,path UNINDEXED,start_line UNINDEXED,"
-        "end_line UNINDEXED,context UNINDEXED,start_byte UNINDEXED,end_byte UNINDEXED,"
-        "parent_start UNINDEXED,parent_end UNINDEXED, tokenize='porter unicode61')"
+        "CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, digest TEXT NOT NULL, source BLOB NOT NULL)"
+    )
+    db.execute(
+        "CREATE TABLE chunks(id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL REFERENCES files(id), "
+        "start_line INTEGER NOT NULL, end_line INTEGER NOT NULL, scope TEXT NOT NULL, context TEXT NOT NULL, "
+        "start_byte INTEGER NOT NULL, end_byte INTEGER NOT NULL, parent_start INTEGER NOT NULL, parent_end INTEGER NOT NULL)"
+    )
+    db.execute("CREATE INDEX idx_chunks_file ON chunks(file_id)")
+    db.execute(
+        "CREATE VIRTUAL TABLE passages USING fts5("
+        "body,scope,terms,content='',contentless_delete=1,tokenize='porter unicode61')"
     )
 
 
@@ -107,12 +121,9 @@ def body_writer(directory, rebuild=False):
             db.execute("BEGIN IMMEDIATE")
             if temp:
                 db.execute(
-                    "CREATE TABLE files(path TEXT PRIMARY KEY, digest TEXT, first_row INT, last_row INT, source BLOB)"
-                )
-                db.execute(
                     "CREATE TABLE state(id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)"
                 )
-                _create_passages(db)
+                _create_tables(db)
                 db.execute(f"PRAGMA user_version={BODY_VERSION}")
             yield BodyWriter(db)
         if temp:
@@ -167,47 +178,66 @@ def search_bodies(index_dir, query, k=10, *, expand=False):
             if not match or k <= 0:
                 return []
             rows = db.execute(
-                "SELECT path,start_line,end_line,body,scope,context,start_byte,end_byte,parent_start,parent_end "
-                "FROM passages WHERE passages MATCH ? "
-                "ORDER BY bm25(passages,1.0,1.0,0.6), path, start_line LIMIT ?",
+                "SELECT f.path, c.start_line, c.end_line, c.scope, c.context, "
+                "c.start_byte, c.end_byte, c.parent_start, c.parent_end, f.source "
+                "FROM ("
+                "  SELECT rowid, bm25(passages,1.0,1.0,0.6) AS rank "
+                "  FROM passages WHERE passages MATCH ? ORDER BY rank LIMIT ?"
+                ") hit "
+                "JOIN chunks c ON c.id = hit.rowid "
+                "JOIN files f ON f.id = c.file_id "
+                "ORDER BY hit.rank, f.path, c.start_line",
                 (match, k),
             )
-            hits = [Passage(*row) for row in rows]
-            if expand:
-                expanded = []
-                for hit in hits:
-                    parent = None
-                    if (hit.parent_start, hit.parent_end) != (
-                        hit.start_byte,
-                        hit.end_byte,
-                    ) and hit.parent_end - hit.parent_start <= PARENT_CHARS * 4:
-                        raw = db.execute(
-                            "SELECT substr(source,?+1,?-?) FROM files WHERE path=?",
-                            (hit.parent_start, hit.parent_end, hit.parent_start, hit.path),
-                        ).fetchone()[0]
-                        text = raw.decode() if raw else ""
-                        if text and len(text) <= PARENT_CHARS:
-                            # Compute citations from the stored snapshot, independently of the checkout.
-                            first = (
-                                db.execute(
-                                    "SELECT substr(source,1,?) FROM files WHERE path=?",
-                                    (hit.parent_start, hit.path),
-                                )
-                                .fetchone()[0]
-                                .count(b"\n")
-                                + 1
-                            )
-                            last = first + text.count("\n") - int(text.endswith("\n"))
-                            parent = replace(
-                                hit,
-                                body=text,
-                                start_line=first,
-                                end_line=last,
-                                start_byte=hit.parent_start,
-                                end_byte=hit.parent_end,
-                            )
-                    expanded.append(replace(hit, parent=parent))
-                hits = expanded
+            sources = {}
+            hits = []
+            for (
+                file_path,
+                start_line,
+                end_line,
+                scope,
+                context,
+                start_byte,
+                end_byte,
+                parent_start,
+                parent_end,
+                compressed,
+            ) in rows:
+                data = sources.get(file_path)
+                if data is None:
+                    data = zlib.decompress(compressed)
+                    sources[file_path] = data
+                hit = Passage(
+                    file_path,
+                    start_line,
+                    end_line,
+                    data[start_byte:end_byte].decode(),
+                    scope,
+                    context,
+                    start_byte,
+                    end_byte,
+                    parent_start,
+                    parent_end,
+                )
+                parent = None
+                if (
+                    expand
+                    and (parent_start, parent_end) != (start_byte, end_byte)
+                    and parent_end - parent_start <= PARENT_CHARS * 4
+                ):
+                    text = data[parent_start:parent_end].decode()
+                    if text and len(text) <= PARENT_CHARS:
+                        first = data[:parent_start].count(b"\n") + 1
+                        last = first + text.count("\n") - int(text.endswith("\n"))
+                        parent = replace(
+                            hit,
+                            body=text,
+                            start_line=first,
+                            end_line=last,
+                            start_byte=parent_start,
+                            end_byte=parent_end,
+                        )
+                hits.append(replace(hit, parent=parent) if expand else hit)
             return hits
     except sqlite3.Error as exc:
         raise RuntimeError(

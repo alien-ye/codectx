@@ -225,6 +225,7 @@ def test_parent_expansion_and_budget_fallback(tmp_path, capsys):
 
 def test_long_unicode_leaf_and_same_line_java(tmp_path):
     import sqlite3
+    import zlib
 
     from codectx.chunks import CHUNK_CHARS
 
@@ -236,14 +237,16 @@ def test_long_unicode_leaf_and_same_line_java(tmp_path):
     assert search_bodies(db, "first_method")[0].scope == "C.a"
     assert search_bodies(db, "second_method")[0].scope == "C.b"
     with sqlite3.connect(db / DATABASE) as conn:
+        blob = conn.execute("SELECT source FROM files WHERE path='text.py'").fetchone()[0]
+        data = zlib.decompress(blob)
         fragments = conn.execute(
-            "SELECT body,start_byte,end_byte FROM passages WHERE path='text.py' ORDER BY start_byte"
+            "SELECT c.start_byte, c.end_byte FROM chunks c JOIN files f ON f.id = c.file_id "
+            "WHERE f.path='text.py' ORDER BY c.start_byte"
         ).fetchall()
     original = (tmp_path / "text.py").read_bytes()
-    assert all(
-        len(text) <= CHUNK_CHARS and original[a:b].decode() == text for text, a, b in fragments
-    )
-    assert "".join(text for text, _, _ in fragments).encode().rstrip() == original.rstrip()
+    assert data == original
+    assert all(len(data[a:b].decode()) <= CHUNK_CHARS for a, b in fragments)
+    assert "".join(data[a:b].decode() for a, b in fragments).encode().rstrip() == original.rstrip()
 
 
 def test_body_schema_upgrades_without_source_changes(tmp_path):
