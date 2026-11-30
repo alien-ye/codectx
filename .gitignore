@@ -11,3 +11,4 @@ bench/results/indexes/
 *.key
 *.sqlite3
 *.npy
+node_modules/

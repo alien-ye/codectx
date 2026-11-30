@@ -4,51 +4,37 @@ import json
 import os
 import sqlite3
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
-from itertools import pairwise
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from .chunks import PARENT_CHARS, line_range, source_chunks
 from .tokens import query_tokens
 
 DATABASE = "bodies.sqlite3"
-PASSAGE_LINES = 48
-
-
-def _passages(source, symbols):
-    """Keep short definitions together and give long ones bounded, named passages."""
-    lines = source.split("\n")
-    if lines[-1] == "":
-        lines.pop()
-    definitions = sorted(
-        (s for s in symbols if s.parse_ok and s.kind in {"class", "method", "function"}),
-        key=lambda s: (s.start_line, -s.end_line, s.start_byte),
-    )
-    boundary = {1, len(lines) + 1}
-    for s in definitions:
-        boundary.update((s.start_line, s.end_line + 1))
-    starts = iter(definitions)
-    upcoming = next(starts, None)
-    active = []
-    boundaries = sorted(b for b in boundary if 1 <= b <= len(lines) + 1)
-    for first, stop in pairwise(boundaries):
-        while active and active[-1].end_line < first:
-            active.pop()
-        while upcoming and upcoming.start_line == first:
-            active.append(upcoming)
-            upcoming = next(starts, None)
-        scope = active[-1].qualified_name if active else ""
-        for line in range(first, stop, PASSAGE_LINES):
-            end = min(stop - 1, line + PASSAGE_LINES - 1)
-            text = "\n".join(lines[line - 1 : end])
-            if text.strip():
-                yield text, scope, line, end
+BODY_VERSION = 2
 
 
 class BodyWriter:
     def __init__(self, db):
         self.db = db
         self.hashes = dict(db.execute("SELECT path, digest FROM files"))
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version not in {0, BODY_VERSION}:
+            raise RuntimeError(
+                f"Unsupported body index version {version}; rebuild with index --force --bodies."
+            )
+        if version != BODY_VERSION:
+            # Schema and rows migrate in the same transaction as incremental writes.
+            db.execute("ALTER TABLE files ADD COLUMN source BLOB")
+            db.execute("DROP TABLE passages")
+            _create_passages(db)
+            self.hashes = {}
+            db.execute("DELETE FROM files")
+            db.execute(f"PRAGMA user_version={BODY_VERSION}")
+
+    def needs_update(self, path, digest):
+        return self.hashes.get(path) != digest
 
     def remove(self, path):
         self.db.execute(
@@ -62,14 +48,29 @@ class BodyWriter:
         if path in self.hashes:
             self.remove(path)
         first = last = None
-        for text, scope, start, end in _passages(source, symbols):
+        data = source.encode()
+        line_starts = [0, *(i + 1 for i, byte in enumerate(data) if byte == 10)]
+        for chunk in source_chunks(source, path, symbols):
+            start, end = line_range(line_starts, chunk.start, chunk.end)
             last = self.db.execute(
-                "INSERT INTO passages(body,scope,path,start_line,end_line) VALUES(?,?,?,?,?)",
-                (text, scope, path, start, end),
+                "INSERT INTO passages(body,scope,path,start_line,end_line,context,start_byte,end_byte,parent_start,parent_end) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (
+                    data[chunk.start : chunk.end].decode(),
+                    chunk.scope,
+                    path,
+                    start,
+                    end,
+                    chunk.context,
+                    chunk.start,
+                    chunk.end,
+                    chunk.parent_start,
+                    chunk.parent_end,
+                ),
             ).lastrowid
             if first is None:
                 first = last
-        self.db.execute("INSERT INTO files VALUES(?,?,?,?)", (path, digest, first, last))
+        self.db.execute("INSERT INTO files VALUES(?,?,?,?,?)", (path, digest, first, last, data))
 
     def finish(self, seen, generation):
         for path in self.hashes.keys() - seen:
@@ -79,6 +80,14 @@ class BodyWriter:
             "SET generation=excluded.generation WHERE generation != excluded.generation",
             (generation,),
         )
+
+
+def _create_passages(db):
+    db.execute(
+        "CREATE VIRTUAL TABLE passages USING fts5(body,scope,path UNINDEXED,start_line UNINDEXED,"
+        "end_line UNINDEXED,context UNINDEXED,start_byte UNINDEXED,end_byte UNINDEXED,"
+        "parent_start UNINDEXED,parent_end UNINDEXED, tokenize='porter unicode61')"
+    )
 
 
 @contextmanager
@@ -94,14 +103,13 @@ def body_writer(directory, rebuild=False):
             db.execute("BEGIN IMMEDIATE")
             if temp:
                 db.execute(
-                    "CREATE TABLE files(path TEXT PRIMARY KEY, digest TEXT, first_row INT, last_row INT)"
+                    "CREATE TABLE files(path TEXT PRIMARY KEY, digest TEXT, first_row INT, last_row INT, source BLOB)"
                 )
                 db.execute(
                     "CREATE TABLE state(id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)"
                 )
-                db.execute(
-                    "CREATE VIRTUAL TABLE passages USING fts5(body,scope,path UNINDEXED,start_line UNINDEXED,end_line UNINDEXED, tokenize='porter unicode61')"
-                )
+                _create_passages(db)
+                db.execute(f"PRAGMA user_version={BODY_VERSION}")
             yield BodyWriter(db)
         if temp:
             os.replace(temp, path)
@@ -121,9 +129,20 @@ class Passage:
     end_line: int
     body: str
     scope: str
+    context: str = ""
+    start_byte: int = 0
+    end_byte: int = 0
+    parent_start: int = 0
+    parent_end: int = 0
+    parent: "Passage | None" = None
+
+    def render(self):
+        owner = f"  {self.scope}" if self.scope else ""
+        context = f"Context ({self.path})\n{self.context}\n" if self.context else ""
+        return f"## {self.path}:{self.start_line}-{self.end_line}{owner}\n{context}```\n{self.body}\n```\n\n"
 
 
-def search_bodies(index_dir, query, k=10):
+def search_bodies(index_dir, query, k=10, *, expand=False):
     directory = Path(index_dir).resolve()
     path = directory / DATABASE
     if not path.exists():
@@ -133,6 +152,10 @@ def search_bodies(index_dir, query, k=10):
     try:
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
             db.execute("BEGIN")
+            if db.execute("PRAGMA user_version").fetchone()[0] != BODY_VERSION:
+                raise RuntimeError(
+                    "Body chunk format has changed. Run codectx index --bodies to upgrade."
+                )
             state = db.execute("SELECT generation FROM state WHERE id=1").fetchone()
             manifest = json.loads((directory / "manifest.json").read_bytes())
             if state != (manifest["indexed_at"],):
@@ -140,11 +163,48 @@ def search_bodies(index_dir, query, k=10):
             if not match or k <= 0:
                 return []
             rows = db.execute(
-                "SELECT path,start_line,end_line,body,scope FROM passages WHERE passages MATCH ? "
-                "ORDER BY bm25(passages,1,4), path, start_line LIMIT ?",
+                "SELECT path,start_line,end_line,body,scope,context,start_byte,end_byte,parent_start,parent_end "
+                "FROM passages WHERE passages MATCH ? "
+                "ORDER BY bm25(passages,1,1), path, start_line LIMIT ?",
                 (match, k),
             )
-            return [Passage(*row) for row in rows]
+            hits = [Passage(*row) for row in rows]
+            if expand:
+                expanded = []
+                for hit in hits:
+                    parent = None
+                    if (hit.parent_start, hit.parent_end) != (
+                        hit.start_byte,
+                        hit.end_byte,
+                    ) and hit.parent_end - hit.parent_start <= PARENT_CHARS * 4:
+                        raw = db.execute(
+                            "SELECT substr(source,?+1,?-?) FROM files WHERE path=?",
+                            (hit.parent_start, hit.parent_end, hit.parent_start, hit.path),
+                        ).fetchone()[0]
+                        text = raw.decode() if raw else ""
+                        if text and len(text) <= PARENT_CHARS:
+                            # Compute citations from the stored snapshot, independently of the checkout.
+                            first = (
+                                db.execute(
+                                    "SELECT substr(source,1,?) FROM files WHERE path=?",
+                                    (hit.parent_start, hit.path),
+                                )
+                                .fetchone()[0]
+                                .count(b"\n")
+                                + 1
+                            )
+                            last = first + text.count("\n") - int(text.endswith("\n"))
+                            parent = replace(
+                                hit,
+                                body=text,
+                                start_line=first,
+                                end_line=last,
+                                start_byte=hit.parent_start,
+                                end_byte=hit.parent_end,
+                            )
+                    expanded.append(replace(hit, parent=parent))
+                hits = expanded
+            return hits
     except sqlite3.Error as exc:
         raise RuntimeError(
             f"Cannot search body index: {exc}. Rebuild with index --force --bodies."

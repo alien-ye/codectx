@@ -100,13 +100,22 @@ def _print_passages(args, path):
     if budget is not None and budget < 4:
         raise ValueError("Token budget must be positive")
     printed = 0
-    for hit in search_bodies(path, args.query, args.k):
-        owner = f"  {hit.scope}" if hit.scope else ""
-        block = f"## {hit.path}:{hit.start_line}-{hit.end_line}{owner}\n```\n{hit.body}\n```\n\n"
+    included = []
+    for hit in search_bodies(path, args.query, args.k, expand=budget is not None):
+        block = hit.render()
         if budget is not None:
+            if any(
+                file == hit.path and start <= hit.start_byte and end >= hit.end_byte
+                for file, start, end in included
+            ):
+                continue
+            if hit.parent and len(hit.parent.render()) <= budget:
+                hit = hit.parent
+                block = hit.render()
             if len(block) > budget:
                 continue
             budget -= len(block)
+            included.append((hit.path, hit.start_byte, hit.end_byte))
         print(block, end="")
         printed += 1
     if not printed:

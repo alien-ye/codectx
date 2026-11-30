@@ -115,8 +115,8 @@ def test_body_passages_keep_scopes_and_line_numbers(tmp_path):
     hit = search_bodies(db, "hallmark")[0]
     assert hit.scope == "Container.action"
     assert hit.start_line <= 53 <= hit.end_line
-    assert hit.end_line - hit.start_line < 48
-    assert hit.body == "\n".join(source.splitlines()[hit.start_line - 1 : hit.end_line])
+    assert len(hit.body) <= 2000
+    assert hit.body == source.encode()[hit.start_byte : hit.end_byte].decode()
     assert search_bodies(db, "adjacent")[0].scope == "Container.other"
     assert not search_bodies(db, '() " *')
 
@@ -146,3 +146,165 @@ def test_body_transaction_after_failed_update(tmp_path):
     assert main(["index", *repo]) == 0
     assert search_bodies(db, "replacement")
     assert not search_bodies(db, "first")
+
+
+@pytest.mark.parametrize(
+    ("filename", "source", "query", "required"),
+    [
+        (
+            "logic.py",
+            "class Processor:\n    def process(self, ready):\n"
+            + "".join(f"        value{i} = {i}\n" for i in range(180))
+            + """        if ready:
+            marker = "chosen_branch"
+            return marker
+        else:
+            return "fallback_branch"
+""",
+            "chosen_branch",
+            ("if ready:", 'return "fallback_branch"'),
+        ),
+        (
+            "Logic.java",
+            "class Processor { void process(boolean ready) {\n"
+            + "".join(f"int value{i} = {i};\n" for i in range(180))
+            + """try {
+    work("chosen_exception");
+} catch (Exception ex) {
+    recover(ex);
+} finally {
+    cleanup();
+}
+} }
+""",
+            "chosen_exception",
+            ("try {", "catch (Exception ex)", "finally {", "cleanup();"),
+        ),
+    ],
+)
+def test_syntax_chunks_preserve_control_blocks(tmp_path, filename, source, query, required):
+    from codectx.chunks import CHUNK_CHARS
+
+    (tmp_path / filename).write_text(source)
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    hits = search_bodies(tmp_path / ".codectx", query)
+    assert hits
+    hit = hits[0]
+    assert hit.scope == "Processor.process"
+    assert all(text in hit.body for text in required)
+    assert "Processor" in hit.context and "process(" in hit.context
+    assert len(hit.body) <= CHUNK_CHARS
+    assert source.encode()[hit.start_byte : hit.end_byte].decode() == hit.body
+
+
+def test_parent_expansion_and_budget_fallback(tmp_path, capsys):
+    source = "class C:\n    def work(self, ready):\n"
+    source += "".join(f"        value{i} = {i}\n" for i in range(110))
+    source += '        if ready:\n            return "expansion_sentinel"\n'
+    (tmp_path / "a.py").write_text(source)
+    args = [str(tmp_path), "--mode", "body", "-k", "5"]
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    db = tmp_path / ".codectx"
+    hit = search_bodies(db, "expansion_sentinel", expand=True)[0]
+    assert hit.parent and len(hit.parent.body) > len(hit.body)
+    assert "def work(" in hit.parent.body
+    capsys.readouterr()
+    small = (len(hit.render()) + 3) // 4
+    assert main(["context", "expansion_sentinel", *args, "--tokens", str(small)]) == 0
+    tight = capsys.readouterr().out
+    assert len(tight) <= small * 4
+    assert "value0 =" not in tight and "if ready:" in tight
+    assert main(["context", "expansion_sentinel", *args, "--tokens", "2000"]) == 0
+    expanded = capsys.readouterr().out
+    assert "value0 =" in expanded and len(expanded) <= 8000
+    assert expanded.count("## a.py:") == 1
+    # Queries use the indexed snapshot for expanded source and citations.
+    (tmp_path / "a.py").write_text("replaced = 1\n")
+    assert search_bodies(db, "expansion_sentinel", expand=True)[0].parent == hit.parent
+
+
+def test_long_unicode_leaf_and_same_line_java(tmp_path):
+    import sqlite3
+
+    from codectx.chunks import CHUNK_CHARS
+
+    source = 'class C { void a() { log("first_method"); } void b() { log("second_method"); } }'
+    (tmp_path / "C.java").write_text(source)
+    (tmp_path / "text.py").write_text('text = "' + "字" * (CHUNK_CHARS * 3) + '"\n')
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    db = tmp_path / ".codectx"
+    assert search_bodies(db, "first_method")[0].scope == "C.a"
+    assert search_bodies(db, "second_method")[0].scope == "C.b"
+    with sqlite3.connect(db / DATABASE) as conn:
+        fragments = conn.execute(
+            "SELECT body,start_byte,end_byte FROM passages WHERE path='text.py' ORDER BY start_byte"
+        ).fetchall()
+    original = (tmp_path / "text.py").read_bytes()
+    assert all(
+        len(text) <= CHUNK_CHARS and original[a:b].decode() == text for text, a, b in fragments
+    )
+    assert "".join(text for text, _, _ in fragments).encode().rstrip() == original.rstrip()
+
+
+def test_body_schema_upgrades_without_source_changes(tmp_path):
+    import sqlite3
+
+    (tmp_path / "a.py").write_text('def work(): return "upgrade_sentinel"\n')
+    assert main(["index", str(tmp_path)]) == 0
+    db = tmp_path / ".codectx"
+    # Recreate the format produced before syntax-aware passages.
+    with sqlite3.connect(db / DATABASE) as conn:
+        conn.execute(
+            "CREATE TABLE files(path TEXT PRIMARY KEY,digest TEXT,first_row INT,last_row INT)"
+        )
+        conn.execute("CREATE TABLE state(id INTEGER PRIMARY KEY,generation INTEGER NOT NULL)")
+        conn.execute(
+            "CREATE VIRTUAL TABLE passages USING fts5(body,scope,path UNINDEXED,start_line UNINDEXED,end_line UNINDEXED)"
+        )
+    with pytest.raises(RuntimeError, match="upgrade"):
+        search_bodies(db, "upgrade_sentinel")
+    from codectx.body import body_writer
+
+    with pytest.raises(RuntimeError, match="interrupted"), body_writer(db):
+        raise RuntimeError("interrupted migration")
+    with sqlite3.connect(db / DATABASE) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 0
+        assert len(conn.execute("PRAGMA table_info(passages)").fetchall()) == 5
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    assert search_bodies(db, "upgrade_sentinel")[0].scope == "work"
+    before = (db / DATABASE).stat().st_mtime_ns
+    assert main(["index", str(tmp_path)]) == 0
+    assert (db / DATABASE).stat().st_mtime_ns == before
+
+
+def test_decorated_class_and_malformed_source(tmp_path):
+    source = """@registered
+class Outer:
+    @property
+    def first(self):
+        return "decorator_sentinel"
+    def second(self):
+        return "separate_sentinel"
+"""
+    (tmp_path / "a.py").write_text(source)
+    (tmp_path / "broken.py").write_text('def broken(:\n  text = "malformed_sentinel"\n')
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    db = tmp_path / ".codectx"
+    hit = search_bodies(db, "decorator_sentinel")[0]
+    assert hit.scope == "Outer.first" and "separate_sentinel" not in hit.body
+    assert "@property" in hit.body
+    assert search_bodies(db, "malformed_sentinel")
+
+
+def test_nested_definitions_and_anonymous_java_scopes(tmp_path):
+    (tmp_path / "C.java").write_text(
+        'class C { Runnable task = new Runnable() { public void run() { log("anonymous_sentinel"); } }; }'
+    )
+    (tmp_path / "a.py").write_text(
+        'def outer():\n    def inner():\n        return "nested_sentinel"\n    return inner()\n'
+    )
+    assert main(["index", str(tmp_path), "--bodies"]) == 0
+    db = tmp_path / ".codectx"
+    assert search_bodies(db, "nested_sentinel")[0].scope == "outer.inner"
+    assert "<anonymous@" in search_bodies(db, "anonymous_sentinel")[0].scope
+    assert search_bodies(db, "anonymous_sentinel")[0].scope.endswith(".run")

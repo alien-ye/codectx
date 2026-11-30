@@ -160,7 +160,7 @@ def _scan_files(store, root, extract_fn, body):
             body
             and lang != "unknown"
             and (
-                body.hashes.get(f.rel_path) != digest or (old and old.extraction_version != version)
+                body.needs_update(f.rel_path, digest) or (old and old.extraction_version != version)
             )
         ):
             body.update(f.rel_path, digest, source, store.symbols_for_file(f.rel_path))
