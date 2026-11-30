@@ -128,24 +128,38 @@ def _scan_files(store, root, extract_fn, body, *, skip_dirs=()):
     seen = set()
     new = changed = unchanged = code = skipped = 0
     exclude = store.index_dir if root in store.index_dir.parents else None
+    prev_indexed_at = store.get_meta("indexed_at") or 0
     for f in discover_files(root, exclude_dir=exclude, extra_skip_dirs=skip_dirs):
         seen.add(f.rel_path)
         lang = detect_language(f.rel_path)
+        old = store.get_files().get(f.rel_path)
+        version = EXTRACTION_VERSIONS.get(lang, 0)
         try:
+            stat = f.path.stat()
+            # Racy-git guard: skip content read/SHA-256 when metadata matches and mtime precedes last index by >1s.
+            if (
+                extract_fn is None
+                and old is not None
+                and old.mtime_ns == stat.st_mtime_ns
+                and old.size == stat.st_size
+                and old.extraction_version == version
+                and stat.st_mtime_ns < prev_indexed_at - 1_000_000_000
+                and (not body or not body.needs_update(f.rel_path, old.content_hash))
+            ):
+                code += lang != "unknown"
+                unchanged += 1
+                continue
             if lang == "unknown":
                 with f.path.open("rb") as stream:
                     digest = hashlib.file_digest(stream, "sha256").hexdigest()
             else:
                 source = f.path.read_text(encoding="utf-8", errors="replace")
                 digest = content_hash(source)
-            stat = f.path.stat()
         except OSError as e:
             store.set_meta("error:" + f.rel_path, str(e))
             skipped += 1
             continue
-        old = store.get_files().get(f.rel_path)
         code += lang != "unknown"
-        version = EXTRACTION_VERSIONS.get(lang, 0)
         store.upsert_file(
             FileRecord(f.rel_path, lang, digest, stat.st_mtime_ns, stat.st_size, version)
         )

@@ -1,5 +1,6 @@
 """SQLite-backed store with integer foreign keys and content-keyed vector identities."""
 
+import gc
 import hashlib
 import json
 import os
@@ -117,7 +118,7 @@ def atomic_records(path, records):
     os.replace(temp, path)
 
 
-def _write_index_db(index_dir, files, symbols, refs):
+def _write_index_db(index_dir, files, symbols, refs, stats_rows=()):
     index_dir.mkdir(parents=True, exist_ok=True)
     path = index_dir / INDEX_DB
     with NamedTemporaryFile(dir=index_dir, prefix=".index-", delete=False) as stream:
@@ -127,6 +128,7 @@ def _write_index_db(index_dir, files, symbols, refs):
         try:
             db.execute("PRAGMA journal_mode=OFF")
             db.execute("PRAGMA synchronous=OFF")
+            db.execute("PRAGMA cache_size=-8000")
             db.execute(
                 "CREATE TABLE files("
                 "id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, lang TEXT NOT NULL, "
@@ -142,6 +144,10 @@ def _write_index_db(index_dir, files, symbols, refs):
                 "start_byte INTEGER NOT NULL, end_byte INTEGER NOT NULL, "
                 "signature TEXT, docstring TEXT, parent_id INTEGER, parse_ok INTEGER NOT NULL, "
                 "canonical_name TEXT, arity INTEGER, variadic INTEGER NOT NULL, override_signature TEXT)"
+            )
+            db.execute(
+                "CREATE TABLE symbol_stats("
+                "symbol_id INTEGER PRIMARY KEY, subtype_count INTEGER NOT NULL, caller_count INTEGER NOT NULL)"
             )
             db.execute(
                 "CREATE TABLE refs("
@@ -169,6 +175,7 @@ def _write_index_db(index_dir, files, symbols, refs):
                     )
                 )
             db.executemany("INSERT INTO files VALUES(?,?,?,?,?,?,?)", file_rows)
+            del file_rows
 
             string_ids = {}
 
@@ -181,58 +188,92 @@ def _write_index_db(index_dir, files, symbols, refs):
                     string_ids[val] = sid
                 return sid
 
-            sym_rows = [
-                (
-                    s.id,
-                    file_ids[s.file_path],
-                    s.name,
-                    s.qualified_name,
-                    intern(s.kind),
-                    s.start_line,
-                    s.end_line,
-                    s.start_byte,
-                    s.end_byte,
-                    s.signature,
-                    s.docstring,
-                    s.parent_id,
-                    int(s.parse_ok),
-                    s.canonical_name,
-                    s.arity,
-                    int(s.variadic),
-                    s.override_signature,
+            batch = []
+            for s in symbols:
+                batch.append(
+                    (
+                        s.id,
+                        file_ids[s.file_path],
+                        s.name,
+                        s.qualified_name,
+                        intern(s.kind),
+                        s.start_line,
+                        s.end_line,
+                        s.start_byte,
+                        s.end_byte,
+                        s.signature,
+                        s.docstring,
+                        s.parent_id,
+                        int(s.parse_ok),
+                        s.canonical_name,
+                        s.arity,
+                        int(s.variadic),
+                        s.override_signature,
+                    )
                 )
-                for s in symbols
-            ]
-            ref_rows = [
-                (
-                    rid,
-                    file_ids[r.file_path],
-                    intern(r.source_qualifier),
-                    r.target_name,
-                    intern(r.kind),
-                    r.line,
-                    r.column,
-                    intern(r.resolution_kind),
-                    r.candidate_count,
-                    r.source_start_byte,
-                    intern(r.target_qualified),
-                    r.receiver,
-                    intern(r.receiver_type),
-                    r.arity,
-                    intern(r.evidence),
-                    intern(r.target_kind),
-                    r.alias,
+                if len(batch) >= 25000:
+                    db.executemany(
+                        "INSERT INTO symbols VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch
+                    )
+                    batch.clear()
+            if batch:
+                db.executemany(
+                    "INSERT INTO symbols VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch
                 )
-                for rid, r in enumerate(refs, 1)
-            ]
-            db.executemany(
-                "INSERT INTO strings VALUES(?,?)",
-                [(sid, val) for val, sid in string_ids.items()],
-            )
-            db.executemany(
-                "INSERT INTO symbols VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", sym_rows
-            )
-            db.executemany("INSERT INTO refs VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", ref_rows)
+                batch.clear()
+
+            for start in range(0, len(stats_rows), 25000):
+                db.executemany(
+                    "INSERT INTO symbol_stats VALUES(?,?,?)", stats_rows[start : start + 25000]
+                )
+
+            ref_batch = []
+            for rid, r in enumerate(refs, 1):
+                ref_batch.append(
+                    (
+                        rid,
+                        file_ids[r.file_path],
+                        intern(r.source_qualifier),
+                        r.target_name,
+                        intern(r.kind),
+                        r.line,
+                        r.column,
+                        intern(r.resolution_kind),
+                        r.candidate_count,
+                        r.source_start_byte,
+                        intern(r.target_qualified),
+                        r.receiver,
+                        intern(r.receiver_type),
+                        r.arity,
+                        intern(r.evidence),
+                        intern(r.target_kind),
+                        r.alias,
+                    )
+                )
+                if len(ref_batch) >= 50000:
+                    db.executemany(
+                        "INSERT INTO refs VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", ref_batch
+                    )
+                    ref_batch.clear()
+            if ref_batch:
+                db.executemany(
+                    "INSERT INTO refs VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", ref_batch
+                )
+                ref_batch.clear()
+
+            string_batch = []
+            for val, sid in string_ids.items():
+                string_batch.append((sid, val))
+                if len(string_batch) >= 25000:
+                    db.executemany("INSERT INTO strings VALUES(?,?)", string_batch)
+                    string_batch.clear()
+            if string_batch:
+                db.executemany("INSERT INTO strings VALUES(?,?)", string_batch)
+                string_batch.clear()
+            string_ids.clear()
+            db.execute("CREATE INDEX idx_symbols_file_line ON symbols(file_id, start_line)")
+            db.execute("CREATE INDEX idx_refs_file_src ON refs(file_id, src_q_id)")
+            db.execute("CREATE INDEX idx_refs_target ON refs(target_name)")
             db.execute(f"PRAGMA user_version={FORMAT_VERSION}")
             db.commit()
         finally:
@@ -247,11 +288,22 @@ def _safe_filename(model_id):
 
 
 class Store:
-    def __init__(self, index_dir, root=None, readonly=False, recover=False, ref_kinds=None):
+    def __init__(
+        self,
+        index_dir,
+        root=None,
+        readonly=False,
+        recover=False,
+        ref_kinds=None,
+        *,
+        lazy_refs=False,
+    ):
         self.index_dir = Path(index_dir).resolve()
         self.root = Path(root or self.index_dir.parent).resolve()
         self.readonly = readonly
         self._ref_kinds = frozenset(ref_kinds) if ref_kinds is not None else None
+        self._lazy_refs = bool(lazy_refs)
+        self._refs_loaded = not self._lazy_refs
         self._manifest = {}
         self._files = {}
         self._symbols = []
@@ -259,6 +311,10 @@ class Store:
         self._next_id = 1
         self._dirty = False
         self._replacements = None
+        self._batch_ref_base = 0
+        self._subtype_counts = {}
+        self._caller_counts = {}
+        self._has_symbol_stats = False
         if self.index_dir.exists() and not recover:
             self._load(use_manifest_root=root is None)
         self._rebuild_maps()
@@ -341,67 +397,122 @@ class Store:
                         "canonical_name, arity, variadic, override_signature FROM symbols ORDER BY id"
                     )
                 ]
-                if self._ref_kinds == frozenset():
+                has_stats = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='symbol_stats'"
+                ).fetchone()
+                if has_stats:
+                    self._has_symbol_stats = True
+                    for sid, sub_cnt, call_cnt in db.execute(
+                        "SELECT symbol_id, subtype_count, caller_count FROM symbol_stats"
+                    ):
+                        if sub_cnt:
+                            self._subtype_counts[sid] = sub_cnt
+                        if call_cnt:
+                            self._caller_counts[sid] = call_cnt
+                if self._ref_kinds == frozenset() or self._lazy_refs:
                     self._refs = []
                 else:
-                    query = (
-                        "SELECT file_id, src_q_id, target_name, kind_id, line, col, res_id, "
-                        "candidate_count, source_start_byte, tq_id, receiver, rt_id, arity, "
-                        "ev_id, tk_id, alias FROM refs"
-                    )
-                    params = ()
-                    if self._ref_kinds is not None:
-                        kind_ids = [sid for sid, val in strings.items() if val in self._ref_kinds]
-                        if not kind_ids:
-                            self._refs = []
-                            self._next_id = max((s.id for s in self._symbols), default=0) + 1
-                            return
-                        placeholders = ",".join("?" * len(kind_ids))
-                        query += f" WHERE kind_id IN ({placeholders})"
-                        params = tuple(kind_ids)
-                    self._refs = [
-                        RefRecord(
-                            source_qualifier=strings[src_q_id],
-                            target_name=target_name,
-                            kind=strings[kind_id],
-                            line=line,
-                            column=col,
-                            resolution_kind=strings[res_id],
-                            candidate_count=candidate_count,
-                            file_path=file_by_id[fid],
-                            source_start_byte=source_start_byte,
-                            target_qualified=strings.get(tq_id) if tq_id is not None else None,
-                            receiver=receiver,
-                            receiver_type=strings.get(rt_id) if rt_id is not None else None,
-                            arity=arity,
-                            evidence=strings.get(ev_id) if ev_id is not None else None,
-                            alias=alias,
-                            target_kind=strings.get(tk_id) if tk_id is not None else None,
-                        )
-                        for (
-                            fid,
-                            src_q_id,
-                            target_name,
-                            kind_id,
-                            line,
-                            col,
-                            res_id,
-                            candidate_count,
-                            source_start_byte,
-                            tq_id,
-                            receiver,
-                            rt_id,
-                            arity,
-                            ev_id,
-                            tk_id,
-                            alias,
-                        ) in db.execute(query, params)
-                    ]
+                    self._refs = self._read_refs_from_db(db, strings, file_by_id)
+                    self._refs_loaded = True
         except sqlite3.Error as exc:
             raise RuntimeError(
                 f"Corrupt index database at {index_path}: {exc}. Rebuild using index --force"
             ) from exc
         self._next_id = max((s.id for s in self._symbols), default=0) + 1
+
+    def _read_refs_from_db(self, db, strings, file_by_id):
+        query = (
+            "SELECT file_id, src_q_id, target_name, kind_id, line, col, res_id, "
+            "candidate_count, source_start_byte, tq_id, receiver, rt_id, arity, "
+            "ev_id, tk_id, alias FROM refs"
+        )
+        params = ()
+        if self._ref_kinds is not None:
+            kind_ids = [sid for sid, val in strings.items() if val in self._ref_kinds]
+            if not kind_ids:
+                return []
+            placeholders = ",".join("?" * len(kind_ids))
+            query += f" WHERE kind_id IN ({placeholders})"
+            params = tuple(kind_ids)
+        return [
+            RefRecord(
+                source_qualifier=strings[src_q_id],
+                target_name=target_name,
+                kind=strings[kind_id],
+                line=line,
+                column=col,
+                resolution_kind=strings[res_id],
+                candidate_count=candidate_count,
+                file_path=file_by_id[fid],
+                source_start_byte=source_start_byte,
+                target_qualified=strings.get(tq_id) if tq_id is not None else None,
+                receiver=receiver,
+                receiver_type=strings.get(rt_id) if rt_id is not None else None,
+                arity=arity,
+                evidence=strings.get(ev_id) if ev_id is not None else None,
+                alias=alias,
+                target_kind=strings.get(tk_id) if tk_id is not None else None,
+            )
+            for (
+                fid,
+                src_q_id,
+                target_name,
+                kind_id,
+                line,
+                col,
+                res_id,
+                candidate_count,
+                source_start_byte,
+                tq_id,
+                receiver,
+                rt_id,
+                arity,
+                ev_id,
+                tk_id,
+                alias,
+            ) in db.execute(query, params)
+        ]
+
+    def _ensure_refs(self):
+        if self._refs_loaded:
+            return
+        self._refs_loaded = True
+        index_path = self.index_dir / INDEX_DB
+        if not index_path.exists() or self._ref_kinds == frozenset():
+            return
+        with closing(sqlite3.connect(index_path.as_uri() + "?mode=ro", uri=True)) as db:
+            strings = dict(db.execute("SELECT id, val FROM strings"))
+            file_by_id = dict(db.execute("SELECT id, path FROM files"))
+            loaded = self._read_refs_from_db(db, strings, file_by_id)
+        if self._refs:
+            self._refs = loaded + self._refs
+        else:
+            self._refs = loaded
+        self._batch_ref_base += len(loaded)
+        self._index_refs(self._refs)
+
+    def _index_refs(self, refs):
+        for r in refs:
+            self._source_files.add(r.file_path)
+            self.outgoing[r.file_path, r.source_qualifier].append(r)
+            self.incoming[r.target_name].append(r)
+            if r.kind == "imports":
+                if r.file_path.endswith(".java") and r.alias == "*" and r.target_qualified:
+                    self._java_wildcards[r.file_path].append(r.target_qualified)
+                elif (
+                    (r.file_path == "__init__.py" or r.file_path.endswith("/__init__.py"))
+                    and r.target_qualified
+                    and r.alias
+                ):
+                    pkg = (
+                        r.file_path[: -len("/__init__.py")].replace("/", ".")
+                        if r.file_path.endswith("/__init__.py")
+                        else ""
+                    )
+                    exported = f"{pkg}.{r.alias}" if pkg else r.alias
+                    if exported != r.target_qualified:
+                        self._py_reexports[exported] = r.target_qualified
+                        self._py_reexports_by_tail[r.alias].append(exported)
 
     def _rebuild_maps(self):
         self._source_files = {s.file_path for s in self._symbols} | {
@@ -436,26 +547,7 @@ class Store:
                     self._java_package[s.file_path] = s.canonical_name[: -len(suffix)]
                 elif s.canonical_name == s.qualified_name:
                     self._java_package[s.file_path] = ""
-        for r in self._refs:
-            self.outgoing[r.file_path, r.source_qualifier].append(r)
-            self.incoming[r.target_name].append(r)
-            if r.kind == "imports":
-                if r.file_path.endswith(".java") and r.alias == "*" and r.target_qualified:
-                    self._java_wildcards[r.file_path].append(r.target_qualified)
-                elif (
-                    (r.file_path == "__init__.py" or r.file_path.endswith("/__init__.py"))
-                    and r.target_qualified
-                    and r.alias
-                ):
-                    pkg = (
-                        r.file_path[: -len("/__init__.py")].replace("/", ".")
-                        if r.file_path.endswith("/__init__.py")
-                        else ""
-                    )
-                    exported = f"{pkg}.{r.alias}" if pkg else r.alias
-                    if exported != r.target_qualified:
-                        self._py_reexports[exported] = r.target_qualified
-                        self._py_reexports_by_tail[r.alias].append(exported)
+        self._index_refs(self._refs)
 
     def _write_check(self, metadata=False, *, changed=True):
         if self.readonly:
@@ -474,20 +566,26 @@ class Store:
     @contextmanager
     def batch_replacements(self):
         """The index scan replaces each discovered file once. Compact the old rows in one pass."""
-        symbols, refs = len(self._symbols), len(self._refs)
+        symbols = len(self._symbols)
+        self._batch_ref_base = len(self._refs)
         self._replacements = set()
         try:
             yield
         finally:
             paths, self._replacements = self._replacements, None
+            ref_base = self._batch_ref_base
+            self._batch_ref_base = 0
             if paths:
                 self._symbols[:symbols] = [
                     s for s in self._symbols[:symbols] if s.file_path not in paths
                 ]
-                self._refs[:refs] = [r for r in self._refs[:refs] if r.file_path not in paths]
+                self._refs[:ref_base] = [
+                    r for r in self._refs[:ref_base] if r.file_path not in paths
+                ]
 
     def clear_file_symbols(self, path):
         self._write_check()
+        self._ensure_refs()
         if path not in self._source_files:
             return
         self._source_files.discard(path)
@@ -505,6 +603,7 @@ class Store:
 
     def clear(self):
         self._write_check()
+        self._refs_loaded = True
         self._files, self._symbols, self._refs = {}, [], []
         self._manifest = {}
         self._next_id = 1
@@ -537,9 +636,11 @@ class Store:
         self._source_files.add(rec.file_path)
 
     def all_refs(self):
+        self._ensure_refs()
         return self._refs
 
     def refs_from(self, sid):
+        self._ensure_refs()
         s = self.symbol_by_id(sid)
         if not s:
             return []
@@ -559,6 +660,7 @@ class Store:
 
     @property
     def methods(self):
+        self._ensure_refs()
         if self._methods is None:
             from .dispatch import MethodResolver
 
@@ -732,6 +834,7 @@ class Store:
         return candidates, "scope_match" if java_scoped else "name_match"
 
     def refs_to_name(self, name):
+        self._ensure_refs()
         return self.incoming.get(name, [])
 
     def get_meta(self, name, default=None):
@@ -751,6 +854,7 @@ class Store:
             atomic(self.index_dir / "manifest.json", json.dumps(self._manifest, indent=2).encode())
             self._dirty = False
             return
+        self._ensure_refs()
         self._symbols.sort(key=lambda s: (s.file_path, s.start_line, s.start_byte))
         for i, s in enumerate(self._symbols, 1):
             s.id = i
@@ -758,9 +862,40 @@ class Store:
         for s in self._symbols:
             parent = self.by_file_qname.get((s.file_path, s.qualified_name.rpartition(".")[0]), [])
             s.parent_id = parent[0].id if len(parent) == 1 else None
+        subtype_sets = defaultdict(set)
+        caller_sets = defaultdict(set)
         for r in self._refs:
             candidates, r.resolution_kind = self.resolve_ref(r)
             r.candidate_count = len(candidates)
+            if not candidates:
+                continue
+            if r.kind in {"extends", "implements", "anonymous_base"}:
+                srcs = self.ref_sources(r)
+                for tgt in candidates:
+                    if tgt.kind == "class":
+                        for src in srcs:
+                            if src.kind == "class":
+                                subtype_sets[tgt.id].add(src.id)
+            elif r.kind in {"calls", "references"} and r.candidate_count <= 3:
+                srcs = self.ref_sources(r)
+                for tgt in candidates:
+                    for src in srcs:
+                        if src.id != tgt.id:
+                            caller_sets[tgt.id].add(src.id)
+        self._subtype_counts = {sid: len(c) for sid, c in subtype_sets.items() if c}
+        self._caller_counts = {sid: len(c) for sid, c in caller_sets.items() if c}
+        subtype_sets.clear()
+        caller_sets.clear()
+        self._has_symbol_stats = True
+        stats_rows = [
+            (sid, self._subtype_counts.get(sid, 0), self._caller_counts.get(sid, 0))
+            for sid in sorted(self._subtype_counts.keys() | self._caller_counts.keys())
+        ]
+        # Free transient resolution caches (MethodResolver, arity/receiver maps) before SQLite write.
+        self._arity_cache.clear()
+        self._receiver_names.clear()
+        self._methods = None
+        gc.collect()
         self._refs.sort(
             key=lambda r: (r.file_path, r.line or 0, r.source_qualifier, r.kind, r.target_name)
         )
@@ -777,7 +912,10 @@ class Store:
             sorted(self._files.values(), key=lambda r: r.path),
             self._symbols,
             self._refs,
+            stats_rows,
         )
+        del stats_rows
+        gc.collect()
         for legacy in ("files.jsonl", "symbols.jsonl", "refs.jsonl"):
             (self.index_dir / legacy).unlink(missing_ok=True)
         atomic(self.index_dir / "manifest.json", json.dumps(self._manifest, indent=2).encode())
@@ -787,18 +925,38 @@ class Store:
     def vector_key(self, s):
         return (s.file_path, s.qualified_name, s.start_byte, self._files[s.file_path].content_hash)
 
+    def subtype_count(self, sid):
+        if sid in self._subtype_counts:
+            return self._subtype_counts[sid]
+        if self._has_symbol_stats:
+            return 0
+        s = self.symbol_by_id(sid)
+        if not s or s.kind != "class":
+            self._subtype_counts[sid] = 0
+            return 0
+        from .graph import subtypes
+
+        n = len({h.target.id for h in subtypes(self, sid, 1) if h.target})
+        self._subtype_counts[sid] = n
+        return n
+
+    def caller_count(self, sid):
+        return self._caller_counts.get(sid, 0)
+
     def set_vectors(self, ids, matrix, model_id):
         import numpy as np
 
         self._write_check(metadata=True)
         vector_dir = self.index_dir / "vectors"
         vector_dir.mkdir(parents=True, exist_ok=True)
-        matrix = np.asarray(matrix, dtype=np.float32)
-        if len(ids) != len(matrix):
+        arr = np.asarray(matrix)
+        if arr.dtype != np.int8:
+            arr = arr.astype(np.float32, copy=False)
+        if len(ids) != len(arr):
             raise ValueError("Vector row count mismatch")
         path = vector_dir / (_safe_filename(model_id) + ".npy")
         with path.with_suffix(".tmp").open("wb") as f:
-            np.save(f, matrix, allow_pickle=False)
+            np.save(f, arr, allow_pickle=False)
         ids_path = vector_dir / "ids.jsonl"
         temp = ids_path.with_suffix(".tmp")
         with temp.open("wb") as stream:
@@ -818,7 +976,10 @@ class Store:
         os.replace(path.with_suffix(".tmp"), path)
         os.replace(temp, ids_path)
         self._manifest.update(
-            vector_model_id=model_id, vector_dim=matrix.shape[1], vector_count=len(ids)
+            vector_model_id=model_id,
+            vector_dim=arr.shape[1],
+            vector_count=len(ids),
+            vector_dtype=str(arr.dtype),
         )
 
     def get_vectors(self):
@@ -882,7 +1043,7 @@ class Store:
             files_by_language=dict(Counter(r.lang for r in self._files.values())),
             symbols_total=len(self._symbols),
             refs_total=self._manifest.get("ref_count", len(self._refs))
-            if self._ref_kinds is not None
+            if (self._ref_kinds is not None or not self._refs_loaded)
             else len(self._refs),
             index=str(self.index_dir),
         )

@@ -11,11 +11,12 @@ from tempfile import NamedTemporaryFile
 
 from .chunks import CHUNK_CHARS, CONTEXT_CHARS, PARENT_CHARS, line_range, source_chunks
 from .config import load_config
-from .ranking import path_penalty, rrf_weights, saturate_by_file
+from .ranking import is_symbol_query, path_penalty, rrf_weights, saturate_by_file
+from .rerank import rerank_candidates
 from .tokens import passage_terms, query_tokens
 
 DATABASE = "bodies.sqlite3"
-BODY_VERSION = 4
+BODY_VERSION = 5
 
 
 class BodyWriter:
@@ -28,7 +29,7 @@ class BodyWriter:
         self.context_chars = context_chars
         self.hashes = dict(db.execute("SELECT path, digest FROM files"))
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in {0, 2, 3, BODY_VERSION}:
+        if version not in {0, 2, 3, 4, BODY_VERSION}:
             raise RuntimeError(
                 f"Unsupported body index version {version}; rebuild with index --force --bodies."
             )
@@ -133,6 +134,7 @@ def body_writer(directory, rebuild=False, *, config=None):
             temp = Path(stream.name)
     try:
         with closing(sqlite3.connect(temp or path, timeout=60)) as db, db:
+            db.execute("PRAGMA cache_size=-8000")
             db.execute("BEGIN IMMEDIATE")
             if temp:
                 db.execute(
@@ -198,7 +200,7 @@ def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False, config=
                 raise RuntimeError("Body index is out of date. Run codectx index --bodies again.")
             if not match or k <= 0:
                 return []
-            fetch = max(3 * k, 30)
+            fetch = max(6 * k, 80) if hybrid else max(3 * k, 30)
             fts_rows = db.execute(
                 "SELECT c.id, f.path, c.start_line, c.end_line, c.scope, c.context, "
                 "c.start_byte, c.end_byte, c.parent_start, c.parent_end, f.source "
@@ -233,6 +235,7 @@ def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False, config=
                             batch,
                         ):
                             row_map[row[0]] = row[1:]
+            sym_q = is_symbol_query(query)
             w_lex, w_sem = rrf_weights(query, cfg) if sem_ranks else (1.0, 0.0)
             rrf_k = cfg.rrf_k
             q_terms = list(terms)
@@ -246,9 +249,50 @@ def search_bodies(index_dir, query, k=10, *, expand=False, hybrid=False, config=
                 if cid in sem_ranks:
                     score += w_sem / (rrf_k + sem_ranks[cid] + 1)
                 file_path = row_map[cid][0]
-                score *= path_penalty(file_path, q_terms, cfg)
-                scored.append((score, cid, file_path))
+                scored.append(
+                    (score * path_penalty(file_path, q_terms, cfg), cid, file_path, score)
+                )
             scored.sort(key=lambda item: (-item[0], item[2], row_map[item[1]][1]))
+            if cfg.rerank_enabled and (hybrid or sym_q):
+                # Cap per-file chunks before taking the Stage-2 rerank pool so diverse files enter.
+                pool_limit = max(cfg.rerank_pool, k * 2)
+                file_counts = {}
+                pool_items = []
+                for _sc, cid, fp, raw_sc in scored:
+                    seen_cnt = file_counts.get(fp, 0)
+                    if seen_cnt >= 2:
+                        continue
+                    file_counts[fp] = seen_cnt + 1
+                    pool_items.append((raw_sc, cid, fp))
+                    if len(pool_items) >= pool_limit:
+                        break
+                candidates = []
+                sources_cache = {}
+                for rank_idx, (raw_sc, cid, fp) in enumerate(pool_items):
+                    _, sl, el, scope, ctx, sb, eb, _, _, compressed = row_map[cid]
+                    src_data = sources_cache.get(fp)
+                    if src_data is None:
+                        src_data = zlib.decompress(compressed)
+                        sources_cache[fp] = src_data
+                    body_txt = src_data[sb:eb].decode("utf-8", "replace")
+                    candidates.append(
+                        {
+                            "cid": cid,
+                            "file_path": fp,
+                            "start_line": sl,
+                            "end_line": el,
+                            "scope": scope,
+                            "context": ctx,
+                            "terms": passage_terms(fp, scope, ctx, body_txt),
+                            "stage1": raw_sc,
+                            "stage1_rank": rank_idx,
+                        }
+                    )
+                scored = rerank_candidates(
+                    directory, query, candidates, config=cfg, sym_query=sym_q
+                )
+            else:
+                scored = [(sc, cid, fp) for sc, cid, fp, _ in scored]
             decayed = saturate_by_file(
                 scored,
                 lambda item: item[0],

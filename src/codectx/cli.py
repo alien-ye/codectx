@@ -32,9 +32,13 @@ def build_parser():
         "diff",
         "coverage",
         "config",
+        "gc",
     ):
         p = subs.add_parser(command)
         if command == "config":
+            p.add_argument("--json", action="store_true")
+        if command == "gc":
+            p.add_argument("--dry-run", action="store_true")
             p.add_argument("--json", action="store_true")
         if command == "symbols":
             p.add_argument("file")
@@ -58,7 +62,7 @@ def build_parser():
             "repo", **({} if command in {"index", "embed"} else {"nargs": "?", "default": "."})
         )
         p.add_argument("--db")
-        if command in {"embed", "search", "context", "config"}:
+        if command in {"embed", "search", "context", "config", "gc"}:
             p.add_argument("--model")
         if command in {"index", "embed"}:
             p.add_argument("--force", action="store_true")
@@ -113,6 +117,23 @@ def dispatch(args):
             for key, value in cfg.to_dict().items():
                 print(f"{key} = {value}")
         return 0
+    if args.command == "gc":
+        from .semantic import prune_vector_cache
+
+        cfg = load_config(root, path, model_name=args.model)
+        report = prune_vector_cache(
+            path, model_name=cfg.model_name, root=root, dry_run=args.dry_run
+        )
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            mb = report["freed_bytes"] / (1024 * 1024)
+            action = "Would remove" if args.dry_run else "Removed"
+            print(
+                f"{action} {len(report['removed_files'])} stale vector file(s) "
+                f"({mb:.2f} MiB), kept model {report['kept_model']}."
+            )
+        return 0
     if args.command != "index" and not (path / "manifest.json").exists():
         raise RuntimeError(f"No index at {path}. Run `codectx index {root}` first.")
     depth = getattr(args, "depth", None)
@@ -122,7 +143,27 @@ def dispatch(args):
     if tokens is not None and tokens < 1:
         raise ValueError("Token budget must be positive")
     writable = args.command in {"index", "embed"}
-    if getattr(args, "mode", None) in {"body", "body-hybrid"}:
+    mode = getattr(args, "mode", None)
+    if args.command == "context" and mode == "body-hybrid":
+        from .context import build_unified_body_context
+
+        cfg = load_config(root, path, model_name=getattr(args, "model", None))
+        pack = build_unified_body_context(
+            path,
+            args.query,
+            root=root,
+            token_budget=args.tokens,
+            graph_depth=args.depth,
+            k=args.k,
+            config=cfg,
+        )
+        print(pack.text, end="")
+        print(
+            f"--- {pack.symbol_count} items, ~{pack.token_estimate} tokens, truncated={pack.truncated}, sources={pack.sources} ---",
+            file=sys.stderr,
+        )
+        return 0 if pack.symbol_count else 1
+    if mode in {"body", "body-hybrid"}:
         return _print_passages(args, path, root)
     if writable:
         from filelock import FileLock
@@ -187,13 +228,29 @@ def _dispatch_store(args, root, path, writable):
     ):
         ref_kinds = set()
     elif args.command == "search":
-        ref_kinds = {"extends", "implements", "anonymous_base"}
+        import sqlite3
+        from contextlib import closing
+
+        idx_db = path / "index.sqlite3"
+        has_stats = False
+        if idx_db.exists():
+            try:
+                with closing(sqlite3.connect(idx_db.as_uri() + "?mode=ro", uri=True)) as db:
+                    has_stats = bool(
+                        db.execute(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='symbol_stats'"
+                        ).fetchone()
+                    )
+            except sqlite3.Error:
+                has_stats = False
+        ref_kinds = set() if has_stats else {"extends", "implements", "anonymous_base"}
     store = Store(
         path,
         root,
         readonly=not writable,
         recover=args.command == "index" and args.force,
         ref_kinds=ref_kinds,
+        lazy_refs=args.command == "index" and not args.force,
     )
     if args.command == "index":
         from .index import index_files

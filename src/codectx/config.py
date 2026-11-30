@@ -25,6 +25,8 @@ class CodectxConfig:
     file_saturation_decay: float = 0.5
     bm25_k1: float = 1.5
     bm25_b: float = 0.75
+    rerank_enabled: bool = True
+    rerank_pool: int = 25
     skip_dirs: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()
 
@@ -64,6 +66,7 @@ def _apply_mapping(cfg, data, source_label):
         "graph_depth",
         "max_snippet_lines",
         "rrf_k",
+        "rerank_pool",
     }
     float_fields = {
         "test_path_penalty",
@@ -73,7 +76,9 @@ def _apply_mapping(cfg, data, source_label):
         "bm25_b",
     }
     for key, val in data.items():
-        if key == "model_name" and isinstance(val, str) and val.strip():
+        if key == "rerank_enabled" and isinstance(val, bool):
+            updates[key] = val
+        elif key == "model_name" and isinstance(val, str) and val.strip():
             updates[key] = val.strip()
         elif key in int_fields and isinstance(val, int) and not isinstance(val, bool):
             updates[key] = val

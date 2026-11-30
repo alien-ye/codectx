@@ -64,6 +64,37 @@ _CONTAINERS = _CLASSES | {
     "enum_body",
     "annotation_type_body",
 }
+_BOILERPLATE_NODES = {
+    "package_declaration",
+    "import_declaration",
+    "import_statement",
+    "import_from_statement",
+    "future_import_statement",
+}
+_COMMENT_NODES = {"comment", "block_comment", "line_comment"}
+_LICENSE_MARKERS = (
+    "licensed to the apache software foundation",
+    "apache license",
+    "spdx-license-identifier",
+    "permission is hereby granted",
+    "without warranties or conditions",
+    "copyright ",
+    "copyright (c)",
+)
+
+
+def _is_license_comment(text_bytes):
+    lower = text_bytes[:800].decode("utf-8", "replace").lower()
+    return any(marker in lower for marker in _LICENSE_MARKERS)
+
+
+def _definition_target(node, definitions):
+    if node.type in _CLASSES | _FUNCTIONS:
+        if node.type == "decorated_definition":
+            definition = node.child_by_field_name("definition")
+            return definition, definitions.get(definition.start_byte) if definition else None
+        return node, definitions.get(node.start_byte)
+    return None, None
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,25 +234,67 @@ def source_chunks(
             continue
         tasks = []
         cursor = start
-        # Preserve gaps (comments, whitespace, punctuation) alongside their statements.
-        for child in children:
+        top_level = node and node.type in {"program", "module"}
+        first_def_byte = min(definitions, default=len(data))
+        # Preserve comments/statements while dropping top-level boilerplate and binding Javadocs.
+        for idx, child in enumerate(children):
+            if top_level and child.type in _BOILERPLATE_NODES:
+                cursor = child.end_byte
+                continue
+            if (
+                top_level
+                and child.type in _COMMENT_NODES
+                and child.end_byte <= first_def_byte
+                and _is_license_comment(data[child.start_byte : child.end_byte])
+            ):
+                cursor = child.end_byte
+                continue
             if cursor < child.start_byte:
-                tasks.append((cursor, child.start_byte, None, scope, headers, parent))
-            tasks.append((child.start_byte, child.end_byte, child, scope, headers, parent))
+                gap = data[cursor : child.start_byte]
+                if not top_level or gap.strip():
+                    tasks.append((cursor, child.start_byte, None, scope, headers, parent))
+            c_scope, c_headers = scope, headers
+            if child.type in _COMMENT_NODES:
+                for lookahead in children[idx + 1 :]:
+                    if lookahead.type in _COMMENT_NODES or lookahead.type == "modifiers":
+                        continue
+                    decl_node, decl_sym = _definition_target(lookahead, definitions)
+                    if decl_sym is not None:
+                        c_scope = decl_sym.qualified_name
+                        decl_body = decl_node.child_by_field_name(
+                            "body"
+                        ) or decl_node.child_by_field_name("consequence")
+                        if decl_body:
+                            hdr = data[lookahead.start_byte : decl_body.start_byte].decode().strip()
+                            if hdr:
+                                c_headers = (
+                                    *headers,
+                                    f"line {lookahead.start_point.row + 1}: {hdr}",
+                                )
+                    break
+            tasks.append((child.start_byte, child.end_byte, child, c_scope, c_headers, parent))
             cursor = child.end_byte
         if cursor < end:
-            tasks.append((cursor, end, None, scope, headers, parent))
-        # Pack adjacent small statements. Control blocks and definitions keep their identity.
+            gap = data[cursor:end]
+            if not top_level or gap.strip():
+                tasks.append((cursor, end, None, scope, headers, parent))
+        # Pack adjacent small statements. Control blocks, definitions, and owned Javadocs stay aligned.
         grouped = []
         for task in tasks:
-            a, b, child, *_ = task
+            a, b, child, t_scope, t_headers, t_parent = task
             structural = child and (child.type in _STRUCTURAL or contains_definition(child))
-            if grouped and not structural and grouped[-1][2] is None:
+            if (
+                grouped
+                and not structural
+                and grouped[-1][2] is None
+                and grouped[-1][3] == t_scope
+                and grouped[-1][4] == t_headers
+            ):
                 previous = grouped[-1]
                 if len(data[previous[0] : b].decode()) <= chunk_chars:
-                    grouped[-1] = (previous[0], b, None, scope, headers, parent)
+                    grouped[-1] = (previous[0], b, None, t_scope, t_headers, t_parent)
                     continue
-            grouped.append(task if structural else (a, b, None, scope, headers, parent))
+            grouped.append(task if structural else (a, b, None, t_scope, t_headers, t_parent))
         stack.extend(reversed(grouped))
 
 

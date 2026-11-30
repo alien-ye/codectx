@@ -4,7 +4,18 @@ import re
 from pathlib import PurePosixPath
 
 _SYMBOL_QUERY_RE = re.compile(r"(?:^_|::|->|[a-z][A-Z]|[A-Z]{2,}|[_.])")
-_TEST_QUERY_WORDS = {"test", "tests", "testing", "spec", "mock", "fixture", "example", "examples"}
+_TEST_QUERY_WORDS = {
+    "test",
+    "tests",
+    "testing",
+    "spec",
+    "mock",
+    "mocks",
+    "fixture",
+    "benchmark",
+    "example",
+    "examples",
+}
 _TEST_PATH_PARTS = {
     "test",
     "tests",
@@ -18,9 +29,23 @@ _TEST_PATH_PARTS = {
     "fixtures",
     "mock",
     "mocks",
+    "testsupport",
+    "test-support",
+    "testcontainers",
+    "benchmark",
+    "benchmarks",
+    "jmh-benchmarks",
+    "integration-test",
+    "integration-tests",
+    "system-test",
+    "system-tests",
 }
+_TEST_DIR_RE = re.compile(
+    r"(?:^|[-_])(tests?|testing|specs?|fixtures?|mocks?|benchmarks?|testsupport|testcontainers|resttestclient|testclient)(?:$|[-_])"
+)
 _TEST_FILE_RE = re.compile(
-    r"^(?:test_.+|.+_test\.py|.+Tests?\.java|.+Spec\.(?:java|groovy)|.+Test\.groovy)$"
+    r"^(?:test_.+|.+_test\.py|.+Tests?\.java|.+IT\.java|.+TestCase\.java|.+TestSupport\.java"
+    r"|.+Spec\.(?:java|groovy)|.+Test\.groovy|Mock.+\.java|.+Mock(?:s)?\.java|.+Benchmark\.java)$"
 )
 _REEXPORT_FILES = {"__init__.py", "package-info.java"}
 
@@ -50,7 +75,9 @@ def path_penalty(file_path, query_terms, config=None):
     name = p.name
     query_set = set(query_terms)
     if not (query_set & _TEST_QUERY_WORDS) and (
-        parts_lower & _TEST_PATH_PARTS or _TEST_FILE_RE.match(name)
+        parts_lower & _TEST_PATH_PARTS
+        or any(_TEST_DIR_RE.search(part) for part in parts_lower)
+        or _TEST_FILE_RE.match(name)
     ):
         return test_pen
     if name in _REEXPORT_FILES and not (query_set & {"init", "package"}):
