@@ -38,3 +38,7 @@ The first full-store OpenJDK no-op evaluation was deliberately interrupted due t
 Cold CLI subprocesses run while the evaluator retains its warm search data and file-BM25 baseline. On the largest corpus this can cause shared-host memory contention; cold samples are exploratory observations, not isolated production latency estimates. Evaluation peak RSS in JSON is for the evaluator process and includes validation/baseline work; it is not a combined parent-plus-child memory figure.
 
 Filesystem placement: source checkouts are under `~/repo` on the Linux filesystem. Benchmark indexes and the virtual environment were placed on the Windows-shared filesystem during initial runs, and the model cache is under the Linux home directory. This placement affects I/O and cold import/index loading; no alternative-filesystem timing comparison was performed.
+
+## Fine-grained and token-budget rerun
+
+See [FINE_EVALUATION.md](FINE_EVALUATION.md) for the current body/body-hybrid/symbol-hybrid/file-BM25 comparison, exact BPE context budgets, and the unified-context Pilot depth ablation. This is a separate rerun; the historical results below are retained unchanged.
