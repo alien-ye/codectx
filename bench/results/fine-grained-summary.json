@@ -1,0 +1,5101 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-01T02:27:56.513473+00:00",
+  "retrieval_base_commit": "fee589a80de5ce0d93e3f352830ae908f61ff3d4",
+  "queries": {
+    "natural_language": 50,
+    "identifier": 500
+  },
+  "true_budget_context_packs": 4400,
+  "production_pilot_context_packs": 80,
+  "protocol": {
+    "localization": "candidate interval contained inside target symbol; distinct from file hit",
+    "span": "union of source line coordinates; distractor files included in IoU",
+    "encoding": "cl100k_base",
+    "budgets": [
+      4096,
+      8192
+    ],
+    "candidate_k": 10,
+    "precision": "unique verified gold source-line token intersections / all rendered tokens",
+    "pilot": "actual production character-budget packer; paired depth 0/1; actual BPE measured",
+    "gold_limitations": [
+      "small non-blind NL set with one target class",
+      "body-only source geometry can miss identity visible in structural headers",
+      "K3 historical required line is only an annotation; frozen label retained"
+    ]
+  },
+  "environment": {
+    "python": "3.12.16",
+    "sqlite": "3.53.1",
+    "tiktoken": "0.14.0",
+    "encoding": "cl100k_base",
+    "codectx_commit": "fee589a80de5ce0d93e3f352830ae908f61ff3d4"
+  },
+  "repositories": {
+    "django": {
+      "source_commit": "f14af5a88472ca10e2e94b37d6c17ee48cbdeb4d",
+      "config": {
+        "model_name": "minishlab/blink-code-16M-int8",
+        "chunk_chars": 2000,
+        "parent_chars": 6000,
+        "context_chars": 512,
+        "token_budget": 8000,
+        "graph_depth": 1,
+        "max_snippet_lines": 60,
+        "rrf_k": 60,
+        "symbol_rrf_weights": [
+          0.7,
+          0.3
+        ],
+        "nl_rrf_weights": [
+          0.5,
+          0.5
+        ],
+        "test_path_penalty": 0.45,
+        "reexport_path_penalty": 0.65,
+        "file_saturation_decay": 0.5,
+        "bm25_k1": 1.5,
+        "bm25_b": 0.75,
+        "rerank_enabled": true,
+        "rerank_pool": 25,
+        "skip_dirs": [],
+        "sources": []
+      },
+      "index_hashes": {
+        "manifest.json": "f3ce1b890737d9354b21811cec0eec1998500738298c62f0a20f90f91369f3b2",
+        "index.sqlite3": "a9220f6ee4bec18d42d9c5034e950271675edb75f8a04bcd1849497008545ddc",
+        "bodies.sqlite3": "ea26280369502a4f15fc41ed0d1127bd3471af285f4ec3c0d7d97c012c7eaccb",
+        "vectors/chunks.meta.json": "5abc714068f69a369598355ec7a13f95035468d8c63bd8f61f5abdc80b9af235"
+      },
+      "raw_result_sha256": "0b07dcbeae92c5ec9550dbd31ad5cd3f0588948dfd4e9e0b514ab65bfbcab5f0",
+      "summary": [
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.86,
+          "R@5": 0.87,
+          "R@10": 0.88,
+          "MRR@10": 0.8664285714285714,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7968360210361837,
+          "span_iou@10": 0.08622275314043444,
+          "target_hit": 1.0,
+          "target_complete": 0.97,
+          "coverage": 0.9726494376538494,
+          "context_precision": 0.07749302052259442,
+          "actual_tokens": 2111.33,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.86,
+          "R@5": 0.87,
+          "R@10": 0.88,
+          "MRR@10": 0.8664285714285714,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7968360210361837,
+          "span_iou@10": 0.08622275314043444,
+          "target_hit": 1.0,
+          "target_complete": 0.97,
+          "coverage": 0.9726494376538494,
+          "context_precision": 0.0773972696066292,
+          "actual_tokens": 2138.78,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.86,
+          "R@5": 0.87,
+          "R@10": 0.87,
+          "MRR@10": 0.8625,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7765817947885425,
+          "span_iou@10": 0.08481112288863098,
+          "target_hit": 0.98,
+          "target_complete": 0.95,
+          "coverage": 0.9523534960954079,
+          "context_precision": 0.062282865131339064,
+          "actual_tokens": 2247.67,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.86,
+          "R@5": 0.87,
+          "R@10": 0.87,
+          "MRR@10": 0.8625,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7765817947885425,
+          "span_iou@10": 0.08481112288863098,
+          "target_hit": 0.98,
+          "target_complete": 0.95,
+          "coverage": 0.9523534960954079,
+          "context_precision": 0.062282865131339064,
+          "actual_tokens": 2247.67,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.94,
+          "File MRR@10": 0.793952380952381,
+          "span_coverage@10": 0.94,
+          "span_iou@10": 0.004697332753979409,
+          "target_hit": 0.6,
+          "target_complete": 0.56,
+          "coverage": 0.5723526201391459,
+          "context_precision": 0.027385041009797755,
+          "actual_tokens": 4059.28,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.94,
+          "File MRR@10": 0.793952380952381,
+          "span_coverage@10": 0.94,
+          "span_iou@10": 0.004697332753979409,
+          "target_hit": 0.7,
+          "target_complete": 0.69,
+          "coverage": 0.6913333333333334,
+          "context_precision": 0.016946986559218485,
+          "actual_tokens": 8150.16,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 1.0,
+          "R@5": 1.0,
+          "R@10": 1.0,
+          "MRR@10": 1.0,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 1.0,
+          "span_iou@10": 0.11077738778832247,
+          "target_hit": 1.0,
+          "target_complete": 0.92,
+          "coverage": 0.9561440694539874,
+          "context_precision": 0.08243030523945871,
+          "actual_tokens": 1692.9,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 1.0,
+          "R@5": 1.0,
+          "R@10": 1.0,
+          "MRR@10": 1.0,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 1.0,
+          "span_iou@10": 0.11077738778832247,
+          "target_hit": 1.0,
+          "target_complete": 0.92,
+          "coverage": 0.9561440694539874,
+          "context_precision": 0.08243030523945871,
+          "actual_tokens": 1692.9,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.1,
+          "R@5": 0.4,
+          "R@10": 0.4,
+          "MRR@10": 0.195,
+          "File R@10": 0.8,
+          "File MRR@10": 0.495,
+          "span_coverage@10": 0.006828833210065064,
+          "span_iou@10": 0.004923570307559595,
+          "target_hit": 0.4,
+          "target_complete": 0.0,
+          "coverage": 0.026869601992825693,
+          "context_precision": 0.027643475999748073,
+          "actual_tokens": 2829.8,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.1,
+          "R@5": 0.4,
+          "R@10": 0.4,
+          "MRR@10": 0.195,
+          "File R@10": 0.8,
+          "File MRR@10": 0.495,
+          "span_coverage@10": 0.006828833210065064,
+          "span_iou@10": 0.004923570307559595,
+          "target_hit": 0.4,
+          "target_complete": 0.0,
+          "coverage": 0.026869601992825693,
+          "context_precision": 0.027643475999748073,
+          "actual_tokens": 2938.6,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.5,
+          "R@10": 0.7,
+          "MRR@10": 0.3342857142857143,
+          "File R@10": 1.0,
+          "File MRR@10": 0.5842857142857143,
+          "span_coverage@10": 0.012340622488783348,
+          "span_iou@10": 0.008263230929872762,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.03809690673276857,
+          "context_precision": 0.0638610009899365,
+          "actual_tokens": 2706.5,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.5,
+          "R@10": 0.7,
+          "MRR@10": 0.3342857142857143,
+          "File R@10": 1.0,
+          "File MRR@10": 0.5842857142857143,
+          "span_coverage@10": 0.012340622488783348,
+          "span_iou@10": 0.008263230929872762,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.03809690673276857,
+          "context_precision": 0.0638610009899365,
+          "actual_tokens": 2706.5,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.7,
+          "File MRR@10": 0.36444444444444446,
+          "span_coverage@10": 0.7,
+          "span_iou@10": 0.03927874680110239,
+          "target_hit": 0.2,
+          "target_complete": 0.2,
+          "coverage": 0.2,
+          "context_precision": 0.03042735042735043,
+          "actual_tokens": 4068.6,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.7,
+          "File MRR@10": 0.36444444444444446,
+          "span_coverage@10": 0.7,
+          "span_iou@10": 0.03927874680110239,
+          "target_hit": 0.2,
+          "target_complete": 0.2,
+          "coverage": 0.2,
+          "context_precision": 0.015239810747848918,
+          "actual_tokens": 8166.3,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.3,
+          "R@5": 0.6,
+          "R@10": 0.6,
+          "MRR@10": 0.39166666666666666,
+          "File R@10": 0.7,
+          "File MRR@10": 0.42000000000000004,
+          "span_coverage@10": 0.2315486630919244,
+          "span_iou@10": 0.07404008026209138,
+          "target_hit": 0.6,
+          "target_complete": 0.0,
+          "coverage": 0.11896268208963154,
+          "context_precision": 0.07461139759149084,
+          "actual_tokens": 1706.9,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.3,
+          "R@5": 0.6,
+          "R@10": 0.6,
+          "MRR@10": 0.39166666666666666,
+          "File R@10": 0.7,
+          "File MRR@10": 0.42000000000000004,
+          "span_coverage@10": 0.2315486630919244,
+          "span_iou@10": 0.07404008026209138,
+          "target_hit": 0.6,
+          "target_complete": 0.0,
+          "coverage": 0.11896268208963154,
+          "context_precision": 0.07461139759149084,
+          "actual_tokens": 1706.9,
+          "over_budget": 0.0
+        }
+      ]
+    },
+    "langchain": {
+      "source_commit": "fb10639a73d980ce05ea8614a84deaf08d572550",
+      "config": {
+        "model_name": "minishlab/blink-code-16M-int8",
+        "chunk_chars": 2000,
+        "parent_chars": 6000,
+        "context_chars": 512,
+        "token_budget": 8000,
+        "graph_depth": 1,
+        "max_snippet_lines": 60,
+        "rrf_k": 60,
+        "symbol_rrf_weights": [
+          0.7,
+          0.3
+        ],
+        "nl_rrf_weights": [
+          0.5,
+          0.5
+        ],
+        "test_path_penalty": 0.45,
+        "reexport_path_penalty": 0.65,
+        "file_saturation_decay": 0.5,
+        "bm25_k1": 1.5,
+        "bm25_b": 0.75,
+        "rerank_enabled": true,
+        "rerank_pool": 25,
+        "skip_dirs": [],
+        "sources": []
+      },
+      "index_hashes": {
+        "manifest.json": "6b910938d711d7a1fa81347449417dc1124390fec37732a54c5dd20b29dd5c5d",
+        "index.sqlite3": "ef9aa87829b710cc4f31073b3f9a6185427dcb4a057d158a39c08ac0d63ea15c",
+        "bodies.sqlite3": "8d06bc139f042e171daa5e38ce068eb2318994489ae2c41a2ba6879c6b896e70",
+        "vectors/chunks.meta.json": "1a705de2008a2b1a467a4d9313f4cae662f7ae006e8b57f0f81961aab16d5b70"
+      },
+      "raw_result_sha256": "ef52f5038daa2b3068a097c0023b53e9e3b57c5ddca00e451643ed2980e3c3c8",
+      "summary": [
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.89,
+          "R@5": 0.89,
+          "R@10": 0.91,
+          "MRR@10": 0.8933333333333333,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7638757587103591,
+          "span_iou@10": 0.08832603560371602,
+          "target_hit": 1.0,
+          "target_complete": 0.99,
+          "coverage": 0.9900238473767885,
+          "context_precision": 0.07675395045529186,
+          "actual_tokens": 2761.46,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.89,
+          "R@5": 0.89,
+          "R@10": 0.91,
+          "MRR@10": 0.8933333333333333,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7638757587103591,
+          "span_iou@10": 0.08832603560371602,
+          "target_hit": 1.0,
+          "target_complete": 0.99,
+          "coverage": 0.9900238473767885,
+          "context_precision": 0.07534253688012027,
+          "actual_tokens": 2869.19,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.88,
+          "R@5": 0.88,
+          "R@10": 0.91,
+          "MRR@10": 0.8838888888888888,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7620656591352116,
+          "span_iou@10": 0.08518852278824557,
+          "target_hit": 1.0,
+          "target_complete": 0.99,
+          "coverage": 0.9900238473767885,
+          "context_precision": 0.06978280402152526,
+          "actual_tokens": 2885.12,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.88,
+          "R@5": 0.88,
+          "R@10": 0.91,
+          "MRR@10": 0.8838888888888888,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7620656591352116,
+          "span_iou@10": 0.08518852278824557,
+          "target_hit": 1.0,
+          "target_complete": 0.99,
+          "coverage": 0.9900238473767885,
+          "context_precision": 0.06781169398232079,
+          "actual_tokens": 3050.29,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.96,
+          "File MRR@10": 0.8649166666666666,
+          "span_coverage@10": 0.96,
+          "span_iou@10": 0.008077774242893082,
+          "target_hit": 0.53,
+          "target_complete": 0.51,
+          "coverage": 0.5221666666666667,
+          "context_precision": 0.021848269570833315,
+          "actual_tokens": 4048.21,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.96,
+          "File MRR@10": 0.8649166666666666,
+          "span_coverage@10": 0.96,
+          "span_iou@10": 0.008077774242893082,
+          "target_hit": 0.67,
+          "target_complete": 0.67,
+          "coverage": 0.67,
+          "context_precision": 0.015764843649234923,
+          "actual_tokens": 8086.29,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.98,
+          "R@5": 1.0,
+          "R@10": 1.0,
+          "MRR@10": 0.99,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.9941860465116279,
+          "span_iou@10": 0.11957161701510613,
+          "target_hit": 1.0,
+          "target_complete": 0.9,
+          "coverage": 0.9566965734357146,
+          "context_precision": 0.0860223361514796,
+          "actual_tokens": 2210.95,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.98,
+          "R@5": 1.0,
+          "R@10": 1.0,
+          "MRR@10": 0.99,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.9941860465116279,
+          "span_iou@10": 0.11957161701510613,
+          "target_hit": 1.0,
+          "target_complete": 0.9,
+          "coverage": 0.9566965734357146,
+          "context_precision": 0.08560509748107328,
+          "actual_tokens": 2229.24,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.6,
+          "R@5": 0.7,
+          "R@10": 0.7,
+          "MRR@10": 0.62,
+          "File R@10": 0.7,
+          "File MRR@10": 0.62,
+          "span_coverage@10": 0.08898159829661928,
+          "span_iou@10": 0.04993377841277945,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.08975923853536526,
+          "context_precision": 0.07653462590142895,
+          "actual_tokens": 3371.7,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.6,
+          "R@5": 0.7,
+          "R@10": 0.7,
+          "MRR@10": 0.62,
+          "File R@10": 0.7,
+          "File MRR@10": 0.62,
+          "span_coverage@10": 0.08898159829661928,
+          "span_iou@10": 0.04993377841277945,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.09725497959158332,
+          "context_precision": 0.07244262009456622,
+          "actual_tokens": 4041.5,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.6,
+          "R@5": 0.9,
+          "R@10": 0.9,
+          "MRR@10": 0.6783333333333333,
+          "File R@10": 1.0,
+          "File MRR@10": 0.6883333333333334,
+          "span_coverage@10": 0.08845338877745226,
+          "span_iou@10": 0.05148851371363977,
+          "target_hit": 0.9,
+          "target_complete": 0.0,
+          "coverage": 0.08668210855392465,
+          "context_precision": 0.06833705630687233,
+          "actual_tokens": 3517.1,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.6,
+          "R@5": 0.9,
+          "R@10": 0.9,
+          "MRR@10": 0.6783333333333333,
+          "File R@10": 1.0,
+          "File MRR@10": 0.6883333333333334,
+          "span_coverage@10": 0.08845338877745226,
+          "span_iou@10": 0.05148851371363977,
+          "target_hit": 0.9,
+          "target_complete": 0.0,
+          "coverage": 0.08668210855392465,
+          "context_precision": 0.05669128760393934,
+          "actual_tokens": 4227.2,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.9,
+          "File MRR@10": 0.3592857142857143,
+          "span_coverage@10": 0.9,
+          "span_iou@10": 0.1027281331328302,
+          "target_hit": 0.2,
+          "target_complete": 0.1,
+          "coverage": 0.1548523206751055,
+          "context_precision": 0.10579057290906135,
+          "actual_tokens": 4050.6,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.9,
+          "File MRR@10": 0.3592857142857143,
+          "span_coverage@10": 0.9,
+          "span_iou@10": 0.1027281331328302,
+          "target_hit": 0.3,
+          "target_complete": 0.2,
+          "coverage": 0.20116959064327483,
+          "context_precision": 0.07743214251073124,
+          "actual_tokens": 8149.8,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.5,
+          "R@5": 0.6,
+          "R@10": 0.7,
+          "MRR@10": 0.5416666666666667,
+          "File R@10": 0.9,
+          "File MRR@10": 0.6783333333333333,
+          "span_coverage@10": 0.2502556409254132,
+          "span_iou@10": 0.14980131426142634,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.08497183175358775,
+          "context_precision": 0.05286496989005286,
+          "actual_tokens": 2833.7,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.5,
+          "R@5": 0.6,
+          "R@10": 0.7,
+          "MRR@10": 0.5416666666666667,
+          "File R@10": 0.9,
+          "File MRR@10": 0.6783333333333333,
+          "span_coverage@10": 0.2502556409254132,
+          "span_iou@10": 0.14980131426142634,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.08497183175358775,
+          "context_precision": 0.05286496989005286,
+          "actual_tokens": 2833.7,
+          "over_budget": 0.0
+        }
+      ]
+    },
+    "spring-boot": {
+      "source_commit": "ebb5e11c70c50469c45f8aada56dd6d477c6b77f",
+      "config": {
+        "model_name": "minishlab/blink-code-16M-int8",
+        "chunk_chars": 2000,
+        "parent_chars": 6000,
+        "context_chars": 512,
+        "token_budget": 8000,
+        "graph_depth": 1,
+        "max_snippet_lines": 60,
+        "rrf_k": 60,
+        "symbol_rrf_weights": [
+          0.7,
+          0.3
+        ],
+        "nl_rrf_weights": [
+          0.5,
+          0.5
+        ],
+        "test_path_penalty": 0.45,
+        "reexport_path_penalty": 0.65,
+        "file_saturation_decay": 0.5,
+        "bm25_k1": 1.5,
+        "bm25_b": 0.75,
+        "rerank_enabled": true,
+        "rerank_pool": 25,
+        "skip_dirs": [],
+        "sources": []
+      },
+      "index_hashes": {
+        "manifest.json": "f69b2d194594667e7ea9247bd28b490a89858d682016c7e77e7ad2bd41ab1faa",
+        "index.sqlite3": "24f7dcb77150895e045575d3acf493443b019d4f3b95daf6ede410f7e4fa8fbb",
+        "bodies.sqlite3": "b91c13facc9e148c22557654ffec298a5c713d502e0003c81735abebafd85876",
+        "vectors/chunks.meta.json": "00fe84c3bbfd977951cd45414c88dd70a4b1f997661b3d875ceee29a50c6f6d3"
+      },
+      "raw_result_sha256": "ed3146b7e34a14a524a5a94ce312de98b6aecd0a8cf5e7093b7546c34368da48",
+      "summary": [
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.89,
+          "R@5": 0.94,
+          "R@10": 0.97,
+          "MRR@10": 0.9142619047619047,
+          "File R@10": 1.0,
+          "File MRR@10": 0.995,
+          "span_coverage@10": 0.6804273205046826,
+          "span_iou@10": 0.08203922706438313,
+          "target_hit": 0.94,
+          "target_complete": 0.92,
+          "coverage": 0.9227005012531329,
+          "context_precision": 0.0640551091406226,
+          "actual_tokens": 2589.79,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.89,
+          "R@5": 0.94,
+          "R@10": 0.97,
+          "MRR@10": 0.9142619047619047,
+          "File R@10": 1.0,
+          "File MRR@10": 0.995,
+          "span_coverage@10": 0.6804273205046826,
+          "span_iou@10": 0.08203922706438313,
+          "target_hit": 0.94,
+          "target_complete": 0.92,
+          "coverage": 0.9227005012531329,
+          "context_precision": 0.06367294528624819,
+          "actual_tokens": 2666.74,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.89,
+          "R@5": 0.9,
+          "R@10": 0.93,
+          "MRR@10": 0.8993452380952381,
+          "File R@10": 0.96,
+          "File MRR@10": 0.955,
+          "span_coverage@10": 0.6454615760541601,
+          "span_iou@10": 0.07465046119577899,
+          "target_hit": 0.9,
+          "target_complete": 0.9,
+          "coverage": 0.9,
+          "context_precision": 0.04341425969027464,
+          "actual_tokens": 2791.44,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.89,
+          "R@5": 0.9,
+          "R@10": 0.93,
+          "MRR@10": 0.8993452380952381,
+          "File R@10": 0.96,
+          "File MRR@10": 0.955,
+          "span_coverage@10": 0.6454615760541601,
+          "span_iou@10": 0.07465046119577899,
+          "target_hit": 0.9,
+          "target_complete": 0.9,
+          "coverage": 0.9,
+          "context_precision": 0.042402657431033275,
+          "actual_tokens": 2895.0,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.97,
+          "File MRR@10": 0.8401785714285714,
+          "span_coverage@10": 0.97,
+          "span_iou@10": 0.01363482345978872,
+          "target_hit": 0.83,
+          "target_complete": 0.83,
+          "coverage": 0.83,
+          "context_precision": 0.029177200633685788,
+          "actual_tokens": 4045.9,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.97,
+          "File MRR@10": 0.8401785714285714,
+          "span_coverage@10": 0.97,
+          "span_iou@10": 0.01363482345978872,
+          "target_hit": 0.9,
+          "target_complete": 0.89,
+          "coverage": 0.8913622291021671,
+          "context_precision": 0.017122057683379318,
+          "actual_tokens": 7776.56,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.97,
+          "R@5": 1.0,
+          "R@10": 1.0,
+          "MRR@10": 0.9808333333333333,
+          "File R@10": 1.0,
+          "File MRR@10": 0.9883333333333333,
+          "span_coverage@10": 1.0,
+          "span_iou@10": 0.14505581656085131,
+          "target_hit": 1.0,
+          "target_complete": 0.94,
+          "coverage": 0.9814068011671934,
+          "context_precision": 0.0889623582309725,
+          "actual_tokens": 1461.0,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.97,
+          "R@5": 1.0,
+          "R@10": 1.0,
+          "MRR@10": 0.9808333333333333,
+          "File R@10": 1.0,
+          "File MRR@10": 0.9883333333333333,
+          "span_coverage@10": 1.0,
+          "span_iou@10": 0.14505581656085131,
+          "target_hit": 1.0,
+          "target_complete": 0.94,
+          "coverage": 0.9814068011671934,
+          "context_precision": 0.0889623582309725,
+          "actual_tokens": 1461.0,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.3,
+          "R@5": 0.5,
+          "R@10": 0.5,
+          "MRR@10": 0.4,
+          "File R@10": 0.6,
+          "File MRR@10": 0.5,
+          "span_coverage@10": 0.10168320926385443,
+          "span_iou@10": 0.036900770695765875,
+          "target_hit": 0.5,
+          "target_complete": 0.2,
+          "coverage": 0.21168320926385445,
+          "context_precision": 0.020519051954334594,
+          "actual_tokens": 2995.6,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.3,
+          "R@5": 0.5,
+          "R@10": 0.5,
+          "MRR@10": 0.4,
+          "File R@10": 0.6,
+          "File MRR@10": 0.5,
+          "span_coverage@10": 0.10168320926385443,
+          "span_iou@10": 0.036900770695765875,
+          "target_hit": 0.5,
+          "target_complete": 0.2,
+          "coverage": 0.21168320926385445,
+          "context_precision": 0.020519051954334594,
+          "actual_tokens": 3191.2,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.5,
+          "R@10": 0.5,
+          "MRR@10": 0.35,
+          "File R@10": 0.7,
+          "File MRR@10": 0.5,
+          "span_coverage@10": 0.06951022096183387,
+          "span_iou@10": 0.023020032376769074,
+          "target_hit": 0.5,
+          "target_complete": 0.1,
+          "coverage": 0.1323673638189767,
+          "context_precision": 0.015697937144781952,
+          "actual_tokens": 3197.8,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.5,
+          "R@10": 0.5,
+          "MRR@10": 0.35,
+          "File R@10": 0.7,
+          "File MRR@10": 0.5,
+          "span_coverage@10": 0.06951022096183387,
+          "span_iou@10": 0.023020032376769074,
+          "target_hit": 0.5,
+          "target_complete": 0.1,
+          "coverage": 0.1323673638189767,
+          "context_precision": 0.015570883110115685,
+          "actual_tokens": 3485.7,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.6,
+          "File MRR@10": 0.29500000000000004,
+          "span_coverage@10": 0.6,
+          "span_iou@10": 0.03039125830285571,
+          "target_hit": 0.4,
+          "target_complete": 0.4,
+          "coverage": 0.4,
+          "context_precision": 0.042073476257804686,
+          "actual_tokens": 3902.8,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.6,
+          "File MRR@10": 0.29500000000000004,
+          "span_coverage@10": 0.6,
+          "span_iou@10": 0.03039125830285571,
+          "target_hit": 0.5,
+          "target_complete": 0.4,
+          "coverage": 0.40148883374689825,
+          "context_precision": 0.022298671625254333,
+          "actual_tokens": 7101.6,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.4,
+          "R@5": 0.6,
+          "R@10": 0.8,
+          "MRR@10": 0.5076190476190476,
+          "File R@10": 0.8,
+          "File MRR@10": 0.5166666666666667,
+          "span_coverage@10": 0.3274210129999844,
+          "span_iou@10": 0.05499898583719991,
+          "target_hit": 0.8,
+          "target_complete": 0.2,
+          "coverage": 0.28456387014284157,
+          "context_precision": 0.07942237388677334,
+          "actual_tokens": 1886.4,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.4,
+          "R@5": 0.6,
+          "R@10": 0.8,
+          "MRR@10": 0.5076190476190476,
+          "File R@10": 0.8,
+          "File MRR@10": 0.5166666666666667,
+          "span_coverage@10": 0.3274210129999844,
+          "span_iou@10": 0.05499898583719991,
+          "target_hit": 0.8,
+          "target_complete": 0.2,
+          "coverage": 0.28456387014284157,
+          "context_precision": 0.07942237388677334,
+          "actual_tokens": 1886.4,
+          "over_budget": 0.0
+        }
+      ]
+    },
+    "kafka": {
+      "source_commit": "259b43a58e5dbe3276c727601c97de1b2c008c45",
+      "config": {
+        "model_name": "minishlab/blink-code-16M-int8",
+        "chunk_chars": 2000,
+        "parent_chars": 6000,
+        "context_chars": 512,
+        "token_budget": 8000,
+        "graph_depth": 1,
+        "max_snippet_lines": 60,
+        "rrf_k": 60,
+        "symbol_rrf_weights": [
+          0.7,
+          0.3
+        ],
+        "nl_rrf_weights": [
+          0.5,
+          0.5
+        ],
+        "test_path_penalty": 0.45,
+        "reexport_path_penalty": 0.65,
+        "file_saturation_decay": 0.5,
+        "bm25_k1": 1.5,
+        "bm25_b": 0.75,
+        "rerank_enabled": true,
+        "rerank_pool": 25,
+        "skip_dirs": [],
+        "sources": []
+      },
+      "index_hashes": {
+        "manifest.json": "f2253cf7c50eeb30a0161382cc387c17e47f68568a41686e23f33e7d6560f773",
+        "index.sqlite3": "6c896cf6bdbb68d991f10ddd8d6107f1e1610498b20e3db5792b7e6de8423127",
+        "bodies.sqlite3": "4c7eb16d87326ebd5dc049b582f45d1144cfb055e01aacfd4efe161a5e7eae06",
+        "vectors/chunks.meta.json": "81a001f5c5121b0c30edd60e52dce966f9f3abad73fe6a759c18a36eb424c759"
+      },
+      "raw_result_sha256": "2a77c8a02938e0c03289d75b471ab961a81cde18c8779c4ebbaddc0c07f845db",
+      "summary": [
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.94,
+          "R@5": 0.95,
+          "R@10": 0.97,
+          "MRR@10": 0.9458333333333333,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7507676261577589,
+          "span_iou@10": 0.0894805612136666,
+          "target_hit": 0.96,
+          "target_complete": 0.93,
+          "coverage": 0.9309142912120969,
+          "context_precision": 0.07006179222861385,
+          "actual_tokens": 2959.23,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.94,
+          "R@5": 0.95,
+          "R@10": 0.97,
+          "MRR@10": 0.9458333333333333,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.7507676261577589,
+          "span_iou@10": 0.0894805612136666,
+          "target_hit": 0.96,
+          "target_complete": 0.93,
+          "coverage": 0.9309142912120969,
+          "context_precision": 0.06828333069527996,
+          "actual_tokens": 3136.59,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.89,
+          "R@5": 0.92,
+          "R@10": 0.92,
+          "MRR@10": 0.8959999999999999,
+          "File R@10": 0.95,
+          "File MRR@10": 0.95,
+          "span_coverage@10": 0.7008165656311679,
+          "span_iou@10": 0.08972104818408833,
+          "target_hit": 0.87,
+          "target_complete": 0.86,
+          "coverage": 0.8600854700854701,
+          "context_precision": 0.05404799560493439,
+          "actual_tokens": 3036.74,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.89,
+          "R@5": 0.92,
+          "R@10": 0.92,
+          "MRR@10": 0.8959999999999999,
+          "File R@10": 0.95,
+          "File MRR@10": 0.95,
+          "span_coverage@10": 0.7008165656311679,
+          "span_iou@10": 0.08972104818408833,
+          "target_hit": 0.87,
+          "target_complete": 0.86,
+          "coverage": 0.8600854700854701,
+          "context_precision": 0.05178170260242937,
+          "actual_tokens": 3245.66,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.96,
+          "File MRR@10": 0.7643690476190476,
+          "span_coverage@10": 0.96,
+          "span_iou@10": 0.0081446335186869,
+          "target_hit": 0.49,
+          "target_complete": 0.47,
+          "coverage": 0.47503623188405797,
+          "context_precision": 0.039627127461077515,
+          "actual_tokens": 4049.3,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.96,
+          "File MRR@10": 0.7643690476190476,
+          "span_coverage@10": 0.96,
+          "span_iou@10": 0.0081446335186869,
+          "target_hit": 0.66,
+          "target_complete": 0.65,
+          "coverage": 0.6555555555555556,
+          "context_precision": 0.022969072226048274,
+          "actual_tokens": 8149.03,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.99,
+          "R@5": 0.99,
+          "R@10": 1.0,
+          "MRR@10": 0.9916666666666667,
+          "File R@10": 1.0,
+          "File MRR@10": 0.9916666666666667,
+          "span_coverage@10": 1.0,
+          "span_iou@10": 0.16106738244176394,
+          "target_hit": 1.0,
+          "target_complete": 0.88,
+          "coverage": 0.9459788597495432,
+          "context_precision": 0.11253332477087508,
+          "actual_tokens": 1838.73,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.99,
+          "R@5": 0.99,
+          "R@10": 1.0,
+          "MRR@10": 0.9916666666666667,
+          "File R@10": 1.0,
+          "File MRR@10": 0.9916666666666667,
+          "span_coverage@10": 1.0,
+          "span_iou@10": 0.16106738244176394,
+          "target_hit": 1.0,
+          "target_complete": 0.88,
+          "coverage": 0.9459788597495432,
+          "context_precision": 0.11142695528638683,
+          "actual_tokens": 1871.82,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.5,
+          "R@10": 0.5,
+          "MRR@10": 0.2866666666666667,
+          "File R@10": 0.7,
+          "File MRR@10": 0.31916666666666665,
+          "span_coverage@10": 0.004882680045142868,
+          "span_iou@10": 0.004305204580725223,
+          "target_hit": 0.4,
+          "target_complete": 0.0,
+          "coverage": 0.0066799056736924715,
+          "context_precision": 0.030370277692387832,
+          "actual_tokens": 3643.6,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.5,
+          "R@10": 0.5,
+          "MRR@10": 0.2866666666666667,
+          "File R@10": 0.7,
+          "File MRR@10": 0.31916666666666665,
+          "span_coverage@10": 0.004882680045142868,
+          "span_iou@10": 0.004305204580725223,
+          "target_hit": 0.4,
+          "target_complete": 0.0,
+          "coverage": 0.0066799056736924715,
+          "context_precision": 0.02485412024562842,
+          "actual_tokens": 4076.1,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.3,
+          "R@5": 0.6,
+          "R@10": 0.7,
+          "MRR@10": 0.4133333333333334,
+          "File R@10": 0.8,
+          "File MRR@10": 0.4258333333333334,
+          "span_coverage@10": 0.005627728751314018,
+          "span_iou@10": 0.005034523563074522,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.007493588559685173,
+          "context_precision": 0.031888214402051376,
+          "actual_tokens": 3373.0,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.3,
+          "R@5": 0.6,
+          "R@10": 0.7,
+          "MRR@10": 0.4133333333333334,
+          "File R@10": 0.8,
+          "File MRR@10": 0.4258333333333334,
+          "span_coverage@10": 0.005627728751314018,
+          "span_iou@10": 0.005034523563074522,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.007493588559685173,
+          "context_precision": 0.026570626052278064,
+          "actual_tokens": 3697.0,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.7,
+          "File MRR@10": 0.2017857142857143,
+          "span_coverage@10": 0.7,
+          "span_iou@10": 0.13758889785373085,
+          "target_hit": 0.1,
+          "target_complete": 0.0,
+          "coverage": 0.003125,
+          "context_precision": 0.005715681485100146,
+          "actual_tokens": 4072.2,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.7,
+          "File MRR@10": 0.2017857142857143,
+          "span_coverage@10": 0.7,
+          "span_iou@10": 0.13758889785373085,
+          "target_hit": 0.4,
+          "target_complete": 0.0,
+          "coverage": 0.019872305976124636,
+          "context_precision": 0.04097594948461842,
+          "actual_tokens": 8162.0,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.4,
+          "R@10": 0.4,
+          "MRR@10": 0.275,
+          "File R@10": 0.4,
+          "File MRR@10": 0.275,
+          "span_coverage@10": 0.20189187214028853,
+          "span_iou@10": 0.18701937355187165,
+          "target_hit": 0.4,
+          "target_complete": 0.0,
+          "coverage": 0.01899579979999386,
+          "context_precision": 0.09495530151829704,
+          "actual_tokens": 1672.5,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.4,
+          "R@10": 0.4,
+          "MRR@10": 0.275,
+          "File R@10": 0.4,
+          "File MRR@10": 0.275,
+          "span_coverage@10": 0.20189187214028853,
+          "span_iou@10": 0.18701937355187165,
+          "target_hit": 0.4,
+          "target_complete": 0.0,
+          "coverage": 0.01899579979999386,
+          "context_precision": 0.09495530151829704,
+          "actual_tokens": 1672.5,
+          "over_budget": 0.0
+        }
+      ]
+    },
+    "jdk21u": {
+      "source_commit": "5d9cac4049895a80fcdefa9bb1b81e021fdabb33",
+      "config": {
+        "model_name": "minishlab/blink-code-16M-int8",
+        "chunk_chars": 2000,
+        "parent_chars": 6000,
+        "context_chars": 512,
+        "token_budget": 8000,
+        "graph_depth": 1,
+        "max_snippet_lines": 60,
+        "rrf_k": 60,
+        "symbol_rrf_weights": [
+          0.7,
+          0.3
+        ],
+        "nl_rrf_weights": [
+          0.5,
+          0.5
+        ],
+        "test_path_penalty": 0.45,
+        "reexport_path_penalty": 0.65,
+        "file_saturation_decay": 0.5,
+        "bm25_k1": 1.5,
+        "bm25_b": 0.75,
+        "rerank_enabled": true,
+        "rerank_pool": 25,
+        "skip_dirs": [],
+        "sources": []
+      },
+      "index_hashes": {
+        "manifest.json": "9bba278e5ec3e03e6191eb79f51b647d17c37539ad7e9789904ab676287516aa",
+        "index.sqlite3": "471f9c449ae8d065bcae12ff45bd40494a1311d8a297e28ebbf19db96111b0dc",
+        "bodies.sqlite3": "f804b0e3675613a982ede4d057a70d1e4927932e8adff20f21e058a51093e680",
+        "vectors/chunks.meta.json": "4fd83cb489a13c1bc403f6777b9e9fd5221729fe2fd94feff1a772b4ac487072"
+      },
+      "raw_result_sha256": "e245aa8b4ce87d465bb58f10acfb77d8f258859260e0ab7310d6050e296e2d84",
+      "summary": [
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.76,
+          "R@5": 0.83,
+          "R@10": 0.9,
+          "MRR@10": 0.7926904761904763,
+          "File R@10": 0.99,
+          "File MRR@10": 0.9681111111111111,
+          "span_coverage@10": 0.5915913544196467,
+          "span_iou@10": 0.06848336763785896,
+          "target_hit": 0.79,
+          "target_complete": 0.77,
+          "coverage": 0.7798982558139536,
+          "context_precision": 0.07117534496490002,
+          "actual_tokens": 2532.75,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.76,
+          "R@5": 0.83,
+          "R@10": 0.9,
+          "MRR@10": 0.7926904761904763,
+          "File R@10": 0.99,
+          "File MRR@10": 0.9681111111111111,
+          "span_coverage@10": 0.5915913544196467,
+          "span_iou@10": 0.06848336763785896,
+          "target_hit": 0.79,
+          "target_complete": 0.77,
+          "coverage": 0.7798982558139536,
+          "context_precision": 0.06948332973816145,
+          "actual_tokens": 2631.3,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.75,
+          "R@5": 0.83,
+          "R@10": 0.88,
+          "MRR@10": 0.781734126984127,
+          "File R@10": 0.98,
+          "File MRR@10": 0.9514285714285714,
+          "span_coverage@10": 0.5877691002490332,
+          "span_iou@10": 0.06584126512740858,
+          "target_hit": 0.78,
+          "target_complete": 0.76,
+          "coverage": 0.7700726744186046,
+          "context_precision": 0.04746200562992829,
+          "actual_tokens": 2655.42,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.75,
+          "R@5": 0.83,
+          "R@10": 0.88,
+          "MRR@10": 0.781734126984127,
+          "File R@10": 0.98,
+          "File MRR@10": 0.9514285714285714,
+          "span_coverage@10": 0.5877691002490332,
+          "span_iou@10": 0.06584126512740858,
+          "target_hit": 0.78,
+          "target_complete": 0.76,
+          "coverage": 0.7700726744186046,
+          "context_precision": 0.046467995941497246,
+          "actual_tokens": 2742.55,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.91,
+          "File MRR@10": 0.8403333333333333,
+          "span_coverage@10": 0.91,
+          "span_iou@10": 0.015161736415733046,
+          "target_hit": 0.66,
+          "target_complete": 0.61,
+          "coverage": 0.6302888469672442,
+          "context_precision": 0.0443990980537043,
+          "actual_tokens": 4001.65,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.91,
+          "File MRR@10": 0.8403333333333333,
+          "span_coverage@10": 0.91,
+          "span_iou@10": 0.015161736415733046,
+          "target_hit": 0.74,
+          "target_complete": 0.73,
+          "coverage": 0.7301877133105802,
+          "context_precision": 0.031232898025900582,
+          "actual_tokens": 7991.71,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 100,
+          "R@1": 0.98,
+          "R@5": 1.0,
+          "R@10": 1.0,
+          "MRR@10": 0.99,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.9740176317082222,
+          "span_iou@10": 0.1324159803622145,
+          "target_hit": 1.0,
+          "target_complete": 0.89,
+          "coverage": 0.938537335155671,
+          "context_precision": 0.09395723661898214,
+          "actual_tokens": 1822.28,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "identifier",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 100,
+          "R@1": 0.98,
+          "R@5": 1.0,
+          "R@10": 1.0,
+          "MRR@10": 0.99,
+          "File R@10": 1.0,
+          "File MRR@10": 1.0,
+          "span_coverage@10": 0.9740176317082222,
+          "span_iou@10": 0.1324159803622145,
+          "target_hit": 1.0,
+          "target_complete": 0.89,
+          "coverage": 0.938537335155671,
+          "context_precision": 0.09315730307025451,
+          "actual_tokens": 1860.68,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.4,
+          "R@5": 0.7,
+          "R@10": 0.8,
+          "MRR@10": 0.5433333333333333,
+          "File R@10": 0.9,
+          "File MRR@10": 0.6833333333333333,
+          "span_coverage@10": 0.005591479014352853,
+          "span_iou@10": 0.005083572188400939,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.005101744601092352,
+          "context_precision": 0.055129364507817226,
+          "actual_tokens": 2939.2,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.4,
+          "R@5": 0.7,
+          "R@10": 0.8,
+          "MRR@10": 0.5433333333333333,
+          "File R@10": 0.9,
+          "File MRR@10": 0.6833333333333333,
+          "span_coverage@10": 0.005591479014352853,
+          "span_iou@10": 0.005083572188400939,
+          "target_hit": 0.8,
+          "target_complete": 0.0,
+          "coverage": 0.005591479014352853,
+          "context_precision": 0.05827332284132815,
+          "actual_tokens": 3149.7,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.3,
+          "R@5": 0.6,
+          "R@10": 0.7,
+          "MRR@10": 0.4125,
+          "File R@10": 0.9,
+          "File MRR@10": 0.65,
+          "span_coverage@10": 0.004607427550480613,
+          "span_iou@10": 0.004168341841082697,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.004607427550480613,
+          "context_precision": 0.036342069023390614,
+          "actual_tokens": 3142.7,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "body-hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.3,
+          "R@5": 0.6,
+          "R@10": 0.7,
+          "MRR@10": 0.4125,
+          "File R@10": 0.9,
+          "File MRR@10": 0.65,
+          "span_coverage@10": 0.004607427550480613,
+          "span_iou@10": 0.004168341841082697,
+          "target_hit": 0.7,
+          "target_complete": 0.0,
+          "coverage": 0.004607427550480613,
+          "context_precision": 0.035957849509079064,
+          "actual_tokens": 3171.1,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.7,
+          "File MRR@10": 0.35333333333333333,
+          "span_coverage@10": 0.7,
+          "span_iou@10": 0.24132315898604556,
+          "target_hit": 0.3,
+          "target_complete": 0.0,
+          "coverage": 0.039170862897118554,
+          "context_precision": 0.1022094742231335,
+          "actual_tokens": 4052.1,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "file-bm25",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.0,
+          "R@5": 0.0,
+          "R@10": 0.0,
+          "MRR@10": 0.0,
+          "File R@10": 0.7,
+          "File MRR@10": 0.35333333333333333,
+          "span_coverage@10": 0.7,
+          "span_iou@10": 0.24132315898604556,
+          "target_hit": 0.3,
+          "target_complete": 0.0,
+          "coverage": 0.11353979390082578,
+          "context_precision": 0.1826057708668949,
+          "actual_tokens": 8153.6,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 4096,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.5,
+          "R@10": 0.6,
+          "MRR@10": 0.3392857142857143,
+          "File R@10": 0.6,
+          "File MRR@10": 0.35,
+          "span_coverage@10": 0.11514847687240815,
+          "span_iou@10": 0.10430047168404506,
+          "target_hit": 0.6,
+          "target_complete": 0.0,
+          "coverage": 0.005980469087146452,
+          "context_precision": 0.05975387102249695,
+          "actual_tokens": 2713.4,
+          "over_budget": 0.0
+        },
+        {
+          "kind": "natural_language",
+          "mode": "hybrid",
+          "budget": 8192,
+          "n": 10,
+          "R@1": 0.2,
+          "R@5": 0.5,
+          "R@10": 0.6,
+          "MRR@10": 0.3392857142857143,
+          "File R@10": 0.6,
+          "File MRR@10": 0.35,
+          "span_coverage@10": 0.11514847687240815,
+          "span_iou@10": 0.10430047168404506,
+          "target_hit": 0.6,
+          "target_complete": 0.0,
+          "coverage": 0.006885074350304348,
+          "context_precision": 0.06166897823644111,
+          "actual_tokens": 3101.9,
+          "over_budget": 0.0
+        }
+      ]
+    }
+  },
+  "summary": [
+    {
+      "kind": "identifier",
+      "mode": "body",
+      "budget": 4096,
+      "n": 500,
+      "R@1": 0.868,
+      "R@5": 0.896,
+      "R@10": 0.926,
+      "MRR@10": 0.8825095238095237,
+      "File R@10": 0.998,
+      "File MRR@10": 0.9926222222222223,
+      "span_coverage@10": 0.7166996161657262,
+      "span_iou@10": 0.08291038893201183,
+      "target_hit": 0.938,
+      "target_complete": 0.916,
+      "coverage": 0.9192372666619643,
+      "context_precision": 0.07190784346240456,
+      "actual_tokens": 2590.912,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "identifier",
+      "mode": "body",
+      "budget": 8192,
+      "n": 500,
+      "R@1": 0.868,
+      "R@5": 0.896,
+      "R@10": 0.926,
+      "MRR@10": 0.8825095238095237,
+      "File R@10": 0.998,
+      "File MRR@10": 0.9926222222222223,
+      "span_coverage@10": 0.7166996161657262,
+      "span_iou@10": 0.08291038893201183,
+      "target_hit": 0.938,
+      "target_complete": 0.916,
+      "coverage": 0.9192372666619643,
+      "context_precision": 0.07083588244128781,
+      "actual_tokens": 2688.52,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "identifier",
+      "mode": "body-hybrid",
+      "budget": 4096,
+      "n": 500,
+      "R@1": 0.854,
+      "R@5": 0.88,
+      "R@10": 0.902,
+      "MRR@10": 0.8646936507936508,
+      "File R@10": 0.978,
+      "File MRR@10": 0.9712857142857143,
+      "span_coverage@10": 0.694538939171623,
+      "span_iou@10": 0.08004248403683048,
+      "target_hit": 0.906,
+      "target_complete": 0.892,
+      "coverage": 0.8945070975952543,
+      "context_precision": 0.05539798601560033,
+      "actual_tokens": 2723.278,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "identifier",
+      "mode": "body-hybrid",
+      "budget": 8192,
+      "n": 500,
+      "R@1": 0.854,
+      "R@5": 0.88,
+      "R@10": 0.902,
+      "MRR@10": 0.8646936507936508,
+      "File R@10": 0.978,
+      "File MRR@10": 0.9712857142857143,
+      "span_coverage@10": 0.694538939171623,
+      "span_iou@10": 0.08004248403683048,
+      "target_hit": 0.906,
+      "target_complete": 0.892,
+      "coverage": 0.8945070975952543,
+      "context_precision": 0.05414938301772395,
+      "actual_tokens": 2836.234,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "identifier",
+      "mode": "file-bm25",
+      "budget": 4096,
+      "n": 500,
+      "R@1": 0.0,
+      "R@5": 0.0,
+      "R@10": 0.0,
+      "MRR@10": 0.0,
+      "File R@10": 0.948,
+      "File MRR@10": 0.82075,
+      "span_coverage@10": 0.948,
+      "span_iou@10": 0.009943260078216233,
+      "target_hit": 0.622,
+      "target_complete": 0.596,
+      "coverage": 0.6059688731314229,
+      "context_precision": 0.032487347345819734,
+      "actual_tokens": 4040.868,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "identifier",
+      "mode": "file-bm25",
+      "budget": 8192,
+      "n": 500,
+      "R@1": 0.0,
+      "R@5": 0.0,
+      "R@10": 0.0,
+      "MRR@10": 0.0,
+      "File R@10": 0.948,
+      "File MRR@10": 0.82075,
+      "span_coverage@10": 0.948,
+      "span_iou@10": 0.009943260078216233,
+      "target_hit": 0.734,
+      "target_complete": 0.726,
+      "coverage": 0.7276877662603273,
+      "context_precision": 0.020807171628756317,
+      "actual_tokens": 8030.75,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "identifier",
+      "mode": "hybrid",
+      "budget": 4096,
+      "n": 500,
+      "R@1": 0.984,
+      "R@5": 0.998,
+      "R@10": 1.0,
+      "MRR@10": 0.9905,
+      "File R@10": 1.0,
+      "File MRR@10": 0.996,
+      "span_coverage@10": 0.99364073564397,
+      "span_iou@10": 0.13377763683365165,
+      "target_hit": 1.0,
+      "target_complete": 0.906,
+      "coverage": 0.9557527277924218,
+      "context_precision": 0.09278111220235359,
+      "actual_tokens": 1805.172,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "identifier",
+      "mode": "hybrid",
+      "budget": 8192,
+      "n": 500,
+      "R@1": 0.984,
+      "R@5": 0.998,
+      "R@10": 1.0,
+      "MRR@10": 0.9905,
+      "File R@10": 1.0,
+      "File MRR@10": 0.996,
+      "span_coverage@10": 0.99364073564397,
+      "span_iou@10": 0.13377763683365165,
+      "target_hit": 1.0,
+      "target_complete": 0.906,
+      "coverage": 0.9557527277924218,
+      "context_precision": 0.09231640386162918,
+      "actual_tokens": 1823.128,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "natural_language",
+      "mode": "body",
+      "budget": 4096,
+      "n": 50,
+      "R@1": 0.32,
+      "R@5": 0.56,
+      "R@10": 0.58,
+      "MRR@10": 0.409,
+      "File R@10": 0.74,
+      "File MRR@10": 0.5235,
+      "span_coverage@10": 0.041593559966006895,
+      "span_iou@10": 0.020229379237046215,
+      "target_hit": 0.54,
+      "target_complete": 0.04,
+      "coverage": 0.06801874001336604,
+      "context_precision": 0.04203935921114334,
+      "actual_tokens": 3155.98,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "natural_language",
+      "mode": "body",
+      "budget": 8192,
+      "n": 50,
+      "R@1": 0.32,
+      "R@5": 0.56,
+      "R@10": 0.58,
+      "MRR@10": 0.409,
+      "File R@10": 0.74,
+      "File MRR@10": 0.5235,
+      "span_coverage@10": 0.041593559966006895,
+      "span_iou@10": 0.020229379237046215,
+      "target_hit": 0.56,
+      "target_complete": 0.04,
+      "coverage": 0.06961583510726176,
+      "context_precision": 0.040746518227121095,
+      "actual_tokens": 3479.42,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "natural_language",
+      "mode": "body-hybrid",
+      "budget": 4096,
+      "n": 50,
+      "R@1": 0.32,
+      "R@5": 0.62,
+      "R@10": 0.7,
+      "MRR@10": 0.4376904761904762,
+      "File R@10": 0.88,
+      "File MRR@10": 0.5696904761904762,
+      "span_coverage@10": 0.03610787770597282,
+      "span_iou@10": 0.018394928484887763,
+      "target_hit": 0.7,
+      "target_complete": 0.02,
+      "coverage": 0.05384947904316714,
+      "context_precision": 0.04322525557340655,
+      "actual_tokens": 3187.42,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "natural_language",
+      "mode": "body-hybrid",
+      "budget": 8192,
+      "n": 50,
+      "R@1": 0.32,
+      "R@5": 0.62,
+      "R@10": 0.7,
+      "MRR@10": 0.4376904761904762,
+      "File R@10": 0.88,
+      "File MRR@10": 0.5696904761904762,
+      "span_coverage@10": 0.03610787770597282,
+      "span_iou@10": 0.018394928484887763,
+      "target_hit": 0.7,
+      "target_complete": 0.02,
+      "coverage": 0.05384947904316714,
+      "context_precision": 0.03973032945306973,
+      "actual_tokens": 3457.5,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "natural_language",
+      "mode": "file-bm25",
+      "budget": 4096,
+      "n": 50,
+      "R@1": 0.0,
+      "R@5": 0.0,
+      "R@10": 0.0,
+      "MRR@10": 0.0,
+      "File R@10": 0.72,
+      "File MRR@10": 0.31476984126984126,
+      "span_coverage@10": 0.72,
+      "span_iou@10": 0.11026203901531295,
+      "target_hit": 0.24,
+      "target_complete": 0.14,
+      "coverage": 0.15942963671444482,
+      "context_precision": 0.05724331106049003,
+      "actual_tokens": 4029.26,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "natural_language",
+      "mode": "file-bm25",
+      "budget": 8192,
+      "n": 50,
+      "R@1": 0.0,
+      "R@5": 0.0,
+      "R@10": 0.0,
+      "MRR@10": 0.0,
+      "File R@10": 0.72,
+      "File MRR@10": 0.31476984126984126,
+      "span_coverage@10": 0.72,
+      "span_iou@10": 0.11026203901531295,
+      "target_hit": 0.34,
+      "target_complete": 0.16,
+      "coverage": 0.1872141048534247,
+      "context_precision": 0.06771046904706955,
+      "actual_tokens": 7946.66,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "natural_language",
+      "mode": "hybrid",
+      "budget": 4096,
+      "n": 50,
+      "R@1": 0.32,
+      "R@5": 0.54,
+      "R@10": 0.62,
+      "MRR@10": 0.4110476190476191,
+      "File R@10": 0.68,
+      "File MRR@10": 0.44799999999999995,
+      "span_coverage@10": 0.2252531332060037,
+      "span_iou@10": 0.11403204511932687,
+      "target_hit": 0.62,
+      "target_complete": 0.04,
+      "coverage": 0.10269493057464024,
+      "context_precision": 0.0723215827818222,
+      "actual_tokens": 2162.58,
+      "over_budget": 0.0
+    },
+    {
+      "kind": "natural_language",
+      "mode": "hybrid",
+      "budget": 8192,
+      "n": 50,
+      "R@1": 0.32,
+      "R@5": 0.54,
+      "R@10": 0.62,
+      "MRR@10": 0.4110476190476191,
+      "File R@10": 0.68,
+      "File MRR@10": 0.44799999999999995,
+      "span_coverage@10": 0.2252531332060037,
+      "span_iou@10": 0.11403204511932687,
+      "target_hit": 0.62,
+      "target_complete": 0.04,
+      "coverage": 0.10287585162727181,
+      "context_precision": 0.07270460422461103,
+      "actual_tokens": 2240.28,
+      "over_budget": 0.0
+    }
+  ],
+  "pilot_summary": [
+    {
+      "kind": "behavior",
+      "budget": 4096,
+      "depth": 0,
+      "n": 10,
+      "scored": 10,
+      "complete_evidence": 5,
+      "over_budget": 0
+    },
+    {
+      "kind": "behavior",
+      "budget": 4096,
+      "depth": 1,
+      "n": 10,
+      "scored": 10,
+      "complete_evidence": 5,
+      "over_budget": 0
+    },
+    {
+      "kind": "behavior",
+      "budget": 8192,
+      "depth": 0,
+      "n": 10,
+      "scored": 10,
+      "complete_evidence": 5,
+      "over_budget": 0
+    },
+    {
+      "kind": "behavior",
+      "budget": 8192,
+      "depth": 1,
+      "n": 10,
+      "scored": 10,
+      "complete_evidence": 5,
+      "over_budget": 0
+    },
+    {
+      "kind": "location",
+      "budget": 4096,
+      "depth": 0,
+      "n": 5,
+      "scored": 5,
+      "complete_evidence": 0,
+      "over_budget": 0
+    },
+    {
+      "kind": "location",
+      "budget": 4096,
+      "depth": 1,
+      "n": 5,
+      "scored": 5,
+      "complete_evidence": 0,
+      "over_budget": 0
+    },
+    {
+      "kind": "location",
+      "budget": 8192,
+      "depth": 0,
+      "n": 5,
+      "scored": 5,
+      "complete_evidence": 0,
+      "over_budget": 0
+    },
+    {
+      "kind": "location",
+      "budget": 8192,
+      "depth": 1,
+      "n": 5,
+      "scored": 5,
+      "complete_evidence": 1,
+      "over_budget": 0
+    },
+    {
+      "kind": "unanswerable",
+      "budget": 4096,
+      "depth": 0,
+      "n": 5,
+      "scored": 0,
+      "complete_evidence": null,
+      "over_budget": 0
+    },
+    {
+      "kind": "unanswerable",
+      "budget": 4096,
+      "depth": 1,
+      "n": 5,
+      "scored": 0,
+      "complete_evidence": null,
+      "over_budget": 0
+    },
+    {
+      "kind": "unanswerable",
+      "budget": 8192,
+      "depth": 0,
+      "n": 5,
+      "scored": 0,
+      "complete_evidence": null,
+      "over_budget": 0
+    },
+    {
+      "kind": "unanswerable",
+      "budget": 8192,
+      "depth": 1,
+      "n": 5,
+      "scored": 0,
+      "complete_evidence": null,
+      "over_budget": 0
+    }
+  ],
+  "pilot": [
+    {
+      "case_id": "D1",
+      "repo": "django",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 2362,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2135,
+      "evidence_tokens": 154,
+      "context_precision": 0.07213114754098361,
+      "coverage": 1.0,
+      "iou": 0.11834319526627218,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "30f7cb213035d0d8866c7f08e7f8b396aa7ebf73cf4e4774fc0467edf2127f22",
+      "claims": [
+        {
+          "id": "D1.1",
+          "available": true
+        },
+        {
+          "id": "D1.2",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "D1",
+      "repo": "django",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4095,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 9,
+        "caller": 5
+      },
+      "actual_tokens": 3785,
+      "evidence_tokens": 154,
+      "context_precision": 0.040686922060766184,
+      "coverage": 1.0,
+      "iou": 0.0749063670411985,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "8201381a5af0a125858052c53af22493acf965aedff82a2e26534e96eb74a02d",
+      "claims": [
+        {
+          "id": "D1.1",
+          "available": true
+        },
+        {
+          "id": "D1.2",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "D1",
+      "repo": "django",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 2362,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2135,
+      "evidence_tokens": 154,
+      "context_precision": 0.07213114754098361,
+      "coverage": 1.0,
+      "iou": 0.11834319526627218,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "30f7cb213035d0d8866c7f08e7f8b396aa7ebf73cf4e4774fc0467edf2127f22",
+      "claims": [
+        {
+          "id": "D1.1",
+          "available": true
+        },
+        {
+          "id": "D1.2",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "D1",
+      "repo": "django",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8105,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 14,
+        "caller": 19
+      },
+      "actual_tokens": 7389,
+      "evidence_tokens": 154,
+      "context_precision": 0.020841791852754095,
+      "coverage": 1.0,
+      "iou": 0.035398230088495575,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "d4918af68a736e4593dbc8e7dcf487329b8937962b0036cfb2eaa6abfd711c04",
+      "claims": [
+        {
+          "id": "D1.1",
+          "available": true
+        },
+        {
+          "id": "D1.2",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "D2",
+      "repo": "django",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3160,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2589,
+      "evidence_tokens": 56,
+      "context_precision": 0.021629972962533797,
+      "coverage": 1.0,
+      "iou": 0.028985507246376812,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "dd6b30c6e497c6e2c7b15ab070454fad44f33f272b9b0a09d8a73eb8542a3cd2",
+      "claims": [
+        {
+          "id": "D2.1",
+          "available": true
+        },
+        {
+          "id": "D2.2",
+          "available": true
+        },
+        {
+          "id": "D2.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "D2",
+      "repo": "django",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4084,
+      "sources": {
+        "body_hybrid": 10,
+        "caller": 6,
+        "callee": 5
+      },
+      "actual_tokens": 3535,
+      "evidence_tokens": 56,
+      "context_precision": 0.015841584158415842,
+      "coverage": 1.0,
+      "iou": 0.024691358024691357,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "8ff506f6271dfa9ff025d69a1d4491e3aecc176d2449d818aaaf1b6a4a5683db",
+      "claims": [
+        {
+          "id": "D2.1",
+          "available": true
+        },
+        {
+          "id": "D2.2",
+          "available": true
+        },
+        {
+          "id": "D2.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "D2",
+      "repo": "django",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3160,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2589,
+      "evidence_tokens": 56,
+      "context_precision": 0.021629972962533797,
+      "coverage": 1.0,
+      "iou": 0.028985507246376812,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "dd6b30c6e497c6e2c7b15ab070454fad44f33f272b9b0a09d8a73eb8542a3cd2",
+      "claims": [
+        {
+          "id": "D2.1",
+          "available": true
+        },
+        {
+          "id": "D2.2",
+          "available": true
+        },
+        {
+          "id": "D2.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "D2",
+      "repo": "django",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8174,
+      "sources": {
+        "body_hybrid": 10,
+        "caller": 16,
+        "callee": 17
+      },
+      "actual_tokens": 7188,
+      "evidence_tokens": 56,
+      "context_precision": 0.0077907623817473565,
+      "coverage": 1.0,
+      "iou": 0.011560693641618497,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "b98b0d4813f166a8f6d690dfc8e3491c8734c045b6d636b1649bfa3c35a14a88",
+      "claims": [
+        {
+          "id": "D2.1",
+          "available": true
+        },
+        {
+          "id": "D2.2",
+          "available": true
+        },
+        {
+          "id": "D2.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "D3",
+      "repo": "django",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3411,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2699,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "748bf50f463572753f9d0dbdc60adb000617242d3807eddc0da5695979b3d918",
+      "claims": [
+        {
+          "id": "D3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "D3",
+      "repo": "django",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4075,
+      "sources": {
+        "body_hybrid": 9,
+        "callee": 4,
+        "caller": 2
+      },
+      "actual_tokens": 3341,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "1a7b791a23659389995a2f063b7e0d9517acf4038f02bec9645da4f12fce4a66",
+      "claims": [
+        {
+          "id": "D3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "D3",
+      "repo": "django",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3411,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2699,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "748bf50f463572753f9d0dbdc60adb000617242d3807eddc0da5695979b3d918",
+      "claims": [
+        {
+          "id": "D3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "D3",
+      "repo": "django",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8192,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 15,
+        "caller": 6
+      },
+      "actual_tokens": 6801,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "5e230cfbff5d814a2e7b9f3401675ac51f70642b4b8b1e4d43e776265f4fe330",
+      "claims": [
+        {
+          "id": "D3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "D4",
+      "repo": "django",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3394,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2807,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "90cd684fa8af9dc6308256df98bb3037c85342c18dc91090248b87d5ba468676",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "D4",
+      "repo": "django",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4092,
+      "sources": {
+        "body_hybrid": 6,
+        "callee": 5,
+        "caller": 1
+      },
+      "actual_tokens": 3425,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "22555ce14fd13c17f6f2b960a83f6d086863b5ea24340a14631c779cd7977a36",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "D4",
+      "repo": "django",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3394,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2807,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "90cd684fa8af9dc6308256df98bb3037c85342c18dc91090248b87d5ba468676",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "D4",
+      "repo": "django",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8183,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 14,
+        "caller": 8
+      },
+      "actual_tokens": 7120,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "124fc66ddce5838261b978e7dfa56fbcdda3621f17a64c0ddff71937ce64de4e",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "L1",
+      "repo": "langchain",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 4039,
+      "sources": {
+        "body_hybrid": 9
+      },
+      "actual_tokens": 3445,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "7ccff5abd81f3dea4bdf3ce5b8ec5ff736943ecc5dd3a57e32e2564f9f57081a",
+      "claims": [
+        {
+          "id": "L1.1",
+          "available": false
+        },
+        {
+          "id": "L1.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "L1",
+      "repo": "langchain",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4087,
+      "sources": {
+        "body_hybrid": 5,
+        "callee": 3,
+        "caller": 1
+      },
+      "actual_tokens": 3437,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "d5dc983ba71f57c1526576ed84403a8800b390820df29903c0808c8b3b29a9dc",
+      "claims": [
+        {
+          "id": "L1.1",
+          "available": false
+        },
+        {
+          "id": "L1.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "L1",
+      "repo": "langchain",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 4979,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 4242,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "6def36557cdaa72ba1a19c973b820f4fd73b9ca2e3031a6b0dd6e4fc1f77f255",
+      "claims": [
+        {
+          "id": "L1.1",
+          "available": false
+        },
+        {
+          "id": "L1.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "L1",
+      "repo": "langchain",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8170,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 6,
+        "caller": 5
+      },
+      "actual_tokens": 7013,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "b025b6e281476edb1c55c3e25fb55c71a38a2e897fd70dc7efb24945cac7deae",
+      "claims": [
+        {
+          "id": "L1.1",
+          "available": false
+        },
+        {
+          "id": "L1.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "L2",
+      "repo": "langchain",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3497,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3108,
+      "evidence_tokens": 40,
+      "context_precision": 0.01287001287001287,
+      "coverage": 1.0,
+      "iou": 0.025889967637540454,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "5e55ea47647bb900ce8c1d0369ec681d7d73cda5effe2709cb5fa03a8fee5d91",
+      "claims": [
+        {
+          "id": "L2.1",
+          "available": true
+        },
+        {
+          "id": "L2.2",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "L2",
+      "repo": "langchain",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4091,
+      "sources": {
+        "body_hybrid": 9,
+        "callee": 3
+      },
+      "actual_tokens": 3579,
+      "evidence_tokens": 40,
+      "context_precision": 0.011176306230790724,
+      "coverage": 1.0,
+      "iou": 0.024390243902439025,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "a82371fdda3a6817299436cb992983d2b2088a678a3e19b636ce1ccc89bc8040",
+      "claims": [
+        {
+          "id": "L2.1",
+          "available": true
+        },
+        {
+          "id": "L2.2",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "L2",
+      "repo": "langchain",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3497,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3108,
+      "evidence_tokens": 40,
+      "context_precision": 0.01287001287001287,
+      "coverage": 1.0,
+      "iou": 0.025889967637540454,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "5e55ea47647bb900ce8c1d0369ec681d7d73cda5effe2709cb5fa03a8fee5d91",
+      "claims": [
+        {
+          "id": "L2.1",
+          "available": true
+        },
+        {
+          "id": "L2.2",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "L2",
+      "repo": "langchain",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8190,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 8,
+        "caller": 6
+      },
+      "actual_tokens": 7233,
+      "evidence_tokens": 40,
+      "context_precision": 0.005530208765380893,
+      "coverage": 1.0,
+      "iou": 0.011904761904761904,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "d3d961ae37d600e6b0a10bf24766d11067b33007fbe02436dd2eb61c7cdec831",
+      "claims": [
+        {
+          "id": "L2.1",
+          "available": true
+        },
+        {
+          "id": "L2.2",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "L3",
+      "repo": "langchain",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 4039,
+      "sources": {
+        "body_hybrid": 8
+      },
+      "actual_tokens": 3343,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "34db90ec0c47337a158d35b5632ab17a1ef040616e44fe121cb796f71acb28f9",
+      "claims": [
+        {
+          "id": "L3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "L3",
+      "repo": "langchain",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4076,
+      "sources": {
+        "body_hybrid": 6,
+        "callee": 3,
+        "caller": 1
+      },
+      "actual_tokens": 3411,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "18faf8bfd3e702921444ec0a7c665a97a55ac442de7d2984de74cfe7cba1105d",
+      "claims": [
+        {
+          "id": "L3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "L3",
+      "repo": "langchain",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 7429,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 6003,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "b13f27c63342f13028e0917f2b4bc49f3e1dd98683be5822b4677d38011c12c5",
+      "claims": [
+        {
+          "id": "L3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "L3",
+      "repo": "langchain",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8183,
+      "sources": {
+        "body_hybrid": 8,
+        "callee": 4,
+        "caller": 5
+      },
+      "actual_tokens": 6850,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "e88633ca9b665c0f74e9080d3f5af027bf0b3c0f5685719ce4b9b264a66e7ec6",
+      "claims": [
+        {
+          "id": "L3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "L4",
+      "repo": "langchain",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3975,
+      "sources": {
+        "body_hybrid": 5
+      },
+      "actual_tokens": 3330,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "0c8404a56790598c75810d0aaa0b07700494ff8d4f67f91283e44e495edd699a",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "L4",
+      "repo": "langchain",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4073,
+      "sources": {
+        "body_hybrid": 4,
+        "supertype": 1,
+        "caller": 5
+      },
+      "actual_tokens": 3526,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "5f3df70ca7c68b534324c52c22ea99d58b78d0a2423ea84f16456d812a1f8973",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "L4",
+      "repo": "langchain",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 7769,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 6613,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "6772ec9130c27b55571c68b2695132febcb82a8a51a1224eec74fe24772f8b83",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "L4",
+      "repo": "langchain",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8175,
+      "sources": {
+        "body_hybrid": 6,
+        "supertype": 2,
+        "caller": 8
+      },
+      "actual_tokens": 7017,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "59fbcbe7de66caea5e697c22d21941d3fba784a5dfeb327ddc1aa6436f5600cb",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "S1",
+      "repo": "spring-boot",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 1724,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 1556,
+      "evidence_tokens": 30,
+      "context_precision": 0.019280205655526992,
+      "coverage": 1.0,
+      "iou": 0.05555555555555555,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "7c7766afce810b9e38e555f38ee97bfacc42001fe588312f5d1f6dac5ab51c55",
+      "claims": [
+        {
+          "id": "S1.1",
+          "available": true
+        },
+        {
+          "id": "S1.2",
+          "available": true
+        },
+        {
+          "id": "S1.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "S1",
+      "repo": "spring-boot",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4086,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 1,
+        "caller": 13
+      },
+      "actual_tokens": 3536,
+      "evidence_tokens": 30,
+      "context_precision": 0.008484162895927601,
+      "coverage": 1.0,
+      "iou": 0.01818181818181818,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "6bc970fc3c4d3aa4049cb1359c9b5bcdfd0cfdc33b86de1f6ab83ee78af4c075",
+      "claims": [
+        {
+          "id": "S1.1",
+          "available": true
+        },
+        {
+          "id": "S1.2",
+          "available": true
+        },
+        {
+          "id": "S1.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "S1",
+      "repo": "spring-boot",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 1724,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 1556,
+      "evidence_tokens": 30,
+      "context_precision": 0.019280205655526992,
+      "coverage": 1.0,
+      "iou": 0.05555555555555555,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "7c7766afce810b9e38e555f38ee97bfacc42001fe588312f5d1f6dac5ab51c55",
+      "claims": [
+        {
+          "id": "S1.1",
+          "available": true
+        },
+        {
+          "id": "S1.2",
+          "available": true
+        },
+        {
+          "id": "S1.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "S1",
+      "repo": "spring-boot",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 5284,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 1,
+        "caller": 21
+      },
+      "actual_tokens": 4560,
+      "evidence_tokens": 30,
+      "context_precision": 0.006578947368421052,
+      "coverage": 1.0,
+      "iou": 0.013574660633484163,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "c8e75550253d2be91de0c6186df81691097eeb7f1d4dffbcff9e6a23b9b5a79c",
+      "claims": [
+        {
+          "id": "S1.1",
+          "available": true
+        },
+        {
+          "id": "S1.2",
+          "available": true
+        },
+        {
+          "id": "S1.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "S2",
+      "repo": "spring-boot",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3308,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2821,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "a3c62e18191d701bab628d7beaa51fdb5a2f7bdac9e7cf45d62f19fd536352f6",
+      "claims": [
+        {
+          "id": "S2.1",
+          "available": false
+        },
+        {
+          "id": "S2.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "S2",
+      "repo": "spring-boot",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4076,
+      "sources": {
+        "body_hybrid": 9,
+        "callee": 2,
+        "caller": 9
+      },
+      "actual_tokens": 3480,
+      "evidence_tokens": 27,
+      "context_precision": 0.007758620689655172,
+      "coverage": 0.5,
+      "iou": 0.023622047244094488,
+      "target_hit": true,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "6f361f906f41b63673c301bbfd55e833c2df06ce849a02d41b815cbd56552115",
+      "claims": [
+        {
+          "id": "S2.1",
+          "available": true
+        },
+        {
+          "id": "S2.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.5
+    },
+    {
+      "case_id": "S2",
+      "repo": "spring-boot",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3308,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2821,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "a3c62e18191d701bab628d7beaa51fdb5a2f7bdac9e7cf45d62f19fd536352f6",
+      "claims": [
+        {
+          "id": "S2.1",
+          "available": false
+        },
+        {
+          "id": "S2.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "S2",
+      "repo": "spring-boot",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 7430,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 5,
+        "caller": 13,
+        "subtype": 3
+      },
+      "actual_tokens": 6511,
+      "evidence_tokens": 27,
+      "context_precision": 0.004146828444171402,
+      "coverage": 0.5,
+      "iou": 0.008955223880597015,
+      "target_hit": true,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "72fe4a4442b53b1ba60c2ed6fdec18a626fc9b2bd9eda5cc45841a349ebd6339",
+      "claims": [
+        {
+          "id": "S2.1",
+          "available": true
+        },
+        {
+          "id": "S2.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.5
+    },
+    {
+      "case_id": "S3",
+      "repo": "spring-boot",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3274,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3064,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "2492a80be8e2229d0858c415be6d00678d4fc09304c024c25269227258a9433d",
+      "claims": [
+        {
+          "id": "S3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "S3",
+      "repo": "spring-boot",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4076,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 2,
+        "caller": 6
+      },
+      "actual_tokens": 3551,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "41a4db6d95d3e662ece3e2138dc6c53fdd0d8634e7440792789cf7d4c0d4b4c4",
+      "claims": [
+        {
+          "id": "S3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "S3",
+      "repo": "spring-boot",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3274,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3064,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "2492a80be8e2229d0858c415be6d00678d4fc09304c024c25269227258a9433d",
+      "claims": [
+        {
+          "id": "S3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "S3",
+      "repo": "spring-boot",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 7565,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 5,
+        "caller": 16
+      },
+      "actual_tokens": 6784,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "a31d86697220d2e832e0b7c1a16ae3d515d90d26be6c65fc1f7cc84c64d80222",
+      "claims": [
+        {
+          "id": "S3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "S4",
+      "repo": "spring-boot",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3590,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3203,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "bc7b652773a3a0213b37bd3422f1a9e061613795df829ef2b36d9b94d73538ce",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "S4",
+      "repo": "spring-boot",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4096,
+      "sources": {
+        "body_hybrid": 9,
+        "callee": 2,
+        "supertype": 1,
+        "caller": 3
+      },
+      "actual_tokens": 3686,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "1e499ccda56cc5aaf0a6bcf629cf3aa08baa269ab9f3fa1c873a32f26714c2a0",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "S4",
+      "repo": "spring-boot",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3590,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3203,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "bc7b652773a3a0213b37bd3422f1a9e061613795df829ef2b36d9b94d73538ce",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "S4",
+      "repo": "spring-boot",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 5655,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 4,
+        "supertype": 1,
+        "caller": 3
+      },
+      "actual_tokens": 5050,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "29675c120be8671b35e4c4f4c8c0961d487dbc780996f053fe4b5bf8ae2d97dd",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "K1",
+      "repo": "kafka",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3865,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3386,
+      "evidence_tokens": 164,
+      "context_precision": 0.04843473124630833,
+      "coverage": 1.0,
+      "iou": 0.09803921568627451,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "efccfa1010ea2c3d371d98dabca3379b7bd9a7d0ab2b54ff30bd8fbad5b442a2",
+      "claims": [
+        {
+          "id": "K1.1",
+          "available": true
+        },
+        {
+          "id": "K1.2",
+          "available": true
+        },
+        {
+          "id": "K1.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "K1",
+      "repo": "kafka",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4083,
+      "sources": {
+        "body_hybrid": 5,
+        "callee": 6,
+        "caller": 3
+      },
+      "actual_tokens": 3522,
+      "evidence_tokens": 164,
+      "context_precision": 0.04656445201590006,
+      "coverage": 1.0,
+      "iou": 0.08379888268156424,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "877e7f7807604a34a7fd503ea976893c837688b851e2fee4c31cfb798e183b21",
+      "claims": [
+        {
+          "id": "K1.1",
+          "available": true
+        },
+        {
+          "id": "K1.2",
+          "available": true
+        },
+        {
+          "id": "K1.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "K1",
+      "repo": "kafka",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 4463,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3840,
+      "evidence_tokens": 164,
+      "context_precision": 0.042708333333333334,
+      "coverage": 1.0,
+      "iou": 0.07211538461538461,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "394dbe010cfa06b60118261e11ac6b3af8636e1cfe9588855eecedd1be4f0c37",
+      "claims": [
+        {
+          "id": "K1.1",
+          "available": true
+        },
+        {
+          "id": "K1.2",
+          "available": true
+        },
+        {
+          "id": "K1.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "K1",
+      "repo": "kafka",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8174,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 9,
+        "caller": 4,
+        "supertype": 1
+      },
+      "actual_tokens": 6973,
+      "evidence_tokens": 164,
+      "context_precision": 0.02351928868492758,
+      "coverage": 1.0,
+      "iou": 0.04,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "066833fecd64bba8e9460fbb1400ff4e1fda1c1ba4ccbfa06914a8f6fab7fa07",
+      "claims": [
+        {
+          "id": "K1.1",
+          "available": true
+        },
+        {
+          "id": "K1.2",
+          "available": true
+        },
+        {
+          "id": "K1.3",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "K2",
+      "repo": "kafka",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3938,
+      "sources": {
+        "body_hybrid": 8
+      },
+      "actual_tokens": 3412,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "c2d8603ab0f448a1e46e0d0ee185980c9c710d5034d72d178059b56a7b05b0ea",
+      "claims": [
+        {
+          "id": "K2.1",
+          "available": false
+        },
+        {
+          "id": "K2.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "K2",
+      "repo": "kafka",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4071,
+      "sources": {
+        "body_hybrid": 9,
+        "callee": 2,
+        "caller": 4
+      },
+      "actual_tokens": 3570,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "4b9824e9cc9af500ad01f9bdb02bfb086c8caa67da19d03b1c2ab4c775302183",
+      "claims": [
+        {
+          "id": "K2.1",
+          "available": false
+        },
+        {
+          "id": "K2.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "K2",
+      "repo": "kafka",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 5211,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 4469,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "6c0711984458e8ae5c2ea9b21237094307022fc88d8aaf281e933be3691663df",
+      "claims": [
+        {
+          "id": "K2.1",
+          "available": false
+        },
+        {
+          "id": "K2.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "K2",
+      "repo": "kafka",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8179,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 2,
+        "caller": 4,
+        "supertype": 2,
+        "subtype": 4
+      },
+      "actual_tokens": 6937,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "7ac2d4931cab0b098311bc91dc10a113ac6f14cbad886f2fa1c1eb16a1a6e007",
+      "claims": [
+        {
+          "id": "K2.1",
+          "available": false
+        },
+        {
+          "id": "K2.2",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "K3",
+      "repo": "kafka",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3996,
+      "sources": {
+        "body_hybrid": 8
+      },
+      "actual_tokens": 3293,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "ac2e3945e5a49518efd1ca298a4f4ee85e5645714658e64acf0f3d419df4b2b5",
+      "claims": [
+        {
+          "id": "K3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "K3",
+      "repo": "kafka",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4094,
+      "sources": {
+        "body_hybrid": 5,
+        "callee": 4,
+        "subtype": 1,
+        "supertype": 1
+      },
+      "actual_tokens": 3434,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "e86eff5bcc511494c5ed3c79bc12c98c36a23af8d78c6163e6bf3fcf495c97cd",
+      "claims": [
+        {
+          "id": "K3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "K3",
+      "repo": "kafka",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 5870,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 4812,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "ed0af3db66f04c8df835c9a1df41a73193ceed8e145874d62815815fd880e59d",
+      "claims": [
+        {
+          "id": "K3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "K3",
+      "repo": "kafka",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8172,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 4,
+        "subtype": 1,
+        "supertype": 1,
+        "caller": 1
+      },
+      "actual_tokens": 6788,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "52d1f5800719ca665de6a3d8784f225033b5eca0f607dee1d6220ff81e9538d8",
+      "claims": [
+        {
+          "id": "K3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "K4",
+      "repo": "kafka",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3946,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3424,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "1f8ff8239778c9de40afdcaa8c14af3ad54c1a33174f050ef45416a5cc1f1f2f",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "K4",
+      "repo": "kafka",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4095,
+      "sources": {
+        "body_hybrid": 7,
+        "callee": 4
+      },
+      "actual_tokens": 3546,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "43f5b6c94a6ee2dc0df52c5a00bfed699a789b6117579894260bc442ec5b88b7",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "K4",
+      "repo": "kafka",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 4231,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3629,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "5d17f7eaa58fb0606232f2aa44ece81bcb5345e28fd2544d30a53967f05edefa",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "K4",
+      "repo": "kafka",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8185,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 3,
+        "caller": 7
+      },
+      "actual_tokens": 6844,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "3eff3e3f23a35a759cbf2ef2d6b645814b5f12b9c9c0d811b27f754ef32f5bbe",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "J1",
+      "repo": "jdk21u",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3137,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2804,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "ecec5a00db26c8df80bf8d7fab34e929f46a79033ddc0d48fe3599ef2f0e516b",
+      "claims": [
+        {
+          "id": "J1.1",
+          "available": false
+        },
+        {
+          "id": "J1.2",
+          "available": false
+        },
+        {
+          "id": "J1.3",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J1",
+      "repo": "jdk21u",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4087,
+      "sources": {
+        "body_hybrid": 9,
+        "callee": 5,
+        "caller": 3
+      },
+      "actual_tokens": 3711,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "e6b5d1d9281759b3f3bd017599ce72acc47a4a75c0d050713daab475f816943d",
+      "claims": [
+        {
+          "id": "J1.1",
+          "available": false
+        },
+        {
+          "id": "J1.2",
+          "available": false
+        },
+        {
+          "id": "J1.3",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J1",
+      "repo": "jdk21u",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3137,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2804,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "ecec5a00db26c8df80bf8d7fab34e929f46a79033ddc0d48fe3599ef2f0e516b",
+      "claims": [
+        {
+          "id": "J1.1",
+          "available": false
+        },
+        {
+          "id": "J1.2",
+          "available": false
+        },
+        {
+          "id": "J1.3",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J1",
+      "repo": "jdk21u",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8183,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 11,
+        "caller": 7
+      },
+      "actual_tokens": 7110,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "6bb1561caac180daee5a546868550598ecd4eff8fbbb6ba4690800f0df367047",
+      "claims": [
+        {
+          "id": "J1.1",
+          "available": false
+        },
+        {
+          "id": "J1.2",
+          "available": false
+        },
+        {
+          "id": "J1.3",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J2",
+      "repo": "jdk21u",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 3727,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3207,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "e0d119ff6697318d170057fe80f43ae7e38ea871d4935de4322132aa5a827c4d",
+      "claims": [
+        {
+          "id": "J2.1",
+          "available": false
+        },
+        {
+          "id": "J2.2",
+          "available": false
+        },
+        {
+          "id": "J2.3",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J2",
+      "repo": "jdk21u",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4077,
+      "sources": {
+        "body_hybrid": 8,
+        "callee": 5,
+        "caller": 3
+      },
+      "actual_tokens": 3669,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "797fa40d10605e1e5260e25f28aa6867485c262c83a64956beb398fc6ae26b15",
+      "claims": [
+        {
+          "id": "J2.1",
+          "available": false
+        },
+        {
+          "id": "J2.2",
+          "available": false
+        },
+        {
+          "id": "J2.3",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J2",
+      "repo": "jdk21u",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 3727,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 3207,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "e0d119ff6697318d170057fe80f43ae7e38ea871d4935de4322132aa5a827c4d",
+      "claims": [
+        {
+          "id": "J2.1",
+          "available": false
+        },
+        {
+          "id": "J2.2",
+          "available": false
+        },
+        {
+          "id": "J2.3",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J2",
+      "repo": "jdk21u",
+      "kind": "behavior",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8184,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 9,
+        "caller": 9
+      },
+      "actual_tokens": 6924,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "6bbe8448ebbf42fbc141ee934c95cc08b89c4e9f79d4f8159d9d16e15a7b9fbd",
+      "claims": [
+        {
+          "id": "J2.1",
+          "available": false
+        },
+        {
+          "id": "J2.2",
+          "available": false
+        },
+        {
+          "id": "J2.3",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J3",
+      "repo": "jdk21u",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 1861,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 1688,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "11626f487c7bbba144624090cfac2b6caefff17f6bf37740b1c04548fe852c51",
+      "claims": [
+        {
+          "id": "J3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J3",
+      "repo": "jdk21u",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4081,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 4,
+        "caller": 1
+      },
+      "actual_tokens": 3598,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "9ac60de97970c9563024eca61110ecc378ce0cded28c6898d26808c85f1fb286",
+      "claims": [
+        {
+          "id": "J3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J3",
+      "repo": "jdk21u",
+      "kind": "location",
+      "answerable": true,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 1861,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 1688,
+      "evidence_tokens": 0,
+      "context_precision": 0.0,
+      "coverage": 0.0,
+      "iou": 0.0,
+      "target_hit": false,
+      "target_complete": false,
+      "over_budget": false,
+      "sha256": "11626f487c7bbba144624090cfac2b6caefff17f6bf37740b1c04548fe852c51",
+      "claims": [
+        {
+          "id": "J3.1",
+          "available": false
+        }
+      ],
+      "all_required_evidence": false,
+      "claim_recall": 0.0
+    },
+    {
+      "case_id": "J3",
+      "repo": "jdk21u",
+      "kind": "location",
+      "answerable": true,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8169,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 9,
+        "caller": 4
+      },
+      "actual_tokens": 6983,
+      "evidence_tokens": 10,
+      "context_precision": 0.0014320492624946299,
+      "coverage": 1.0,
+      "iou": 0.0029411764705882353,
+      "target_hit": true,
+      "target_complete": true,
+      "over_budget": false,
+      "sha256": "7604a62608e48ba24b700af0ce3e59c65afac8ffc28e84aa1c39b8d38887b1fc",
+      "claims": [
+        {
+          "id": "J3.1",
+          "available": true
+        }
+      ],
+      "all_required_evidence": true,
+      "claim_recall": 1.0
+    },
+    {
+      "case_id": "J4",
+      "repo": "jdk21u",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 4096,
+      "production_estimate": 2880,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2432,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "b3cad40772ffa6d56ce90d39bb9c8042558f1b7f78625b7de241c55ad1036e73",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "J4",
+      "repo": "jdk21u",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 4096,
+      "production_estimate": 4080,
+      "sources": {
+        "body_hybrid": 9,
+        "callee": 3,
+        "caller": 3,
+        "supertype": 1,
+        "subtype": 3
+      },
+      "actual_tokens": 3539,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "9f5004f491b2f23cd0660dce1122eb9403d011b7ffaa6563bb82be31945f8a04",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "J4",
+      "repo": "jdk21u",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 0,
+      "budget": 8192,
+      "production_estimate": 2880,
+      "sources": {
+        "body_hybrid": 10
+      },
+      "actual_tokens": 2432,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "b3cad40772ffa6d56ce90d39bb9c8042558f1b7f78625b7de241c55ad1036e73",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    },
+    {
+      "case_id": "J4",
+      "repo": "jdk21u",
+      "kind": "unanswerable",
+      "answerable": false,
+      "depth": 1,
+      "budget": 8192,
+      "production_estimate": 8190,
+      "sources": {
+        "body_hybrid": 10,
+        "callee": 3,
+        "caller": 3,
+        "supertype": 2
+      },
+      "actual_tokens": 7021,
+      "evidence_tokens": 0,
+      "context_precision": null,
+      "coverage": null,
+      "iou": null,
+      "target_hit": null,
+      "target_complete": null,
+      "over_budget": false,
+      "sha256": "bc4e7d1c0d1fcf5a79159242e3c5389eeb6a1a4e414ecfd94dec68572f3507d5",
+      "claims": [],
+      "all_required_evidence": null,
+      "claim_recall": null
+    }
+  ],
+  "raw_output_default": "~/share/codectx-fine-eval",
+  "verification": {
+    "pytest": {
+      "command": "uv run --offline --extra bench pytest",
+      "exit_code": 0,
+      "passed": 72
+    },
+    "ruff": {
+      "command": "uv run --offline --extra bench ruff check .",
+      "exit_code": 0
+    },
+    "doctor": {
+      "checks": [
+        {
+          "name": "python",
+          "ok": true,
+          "required": true,
+          "detail": "3.12.16"
+        },
+        {
+          "name": "git",
+          "ok": true,
+          "required": true,
+          "detail": "/usr/bin/git"
+        },
+        {
+          "name": "rg",
+          "ok": true,
+          "required": false,
+          "detail": "/home/alien/.codex/packages/app-server-daemon/releases/0.172.0-x86_64-unknown-linux-musl/codex-path/rg"
+        },
+        {
+          "name": "tree_sitter",
+          "ok": true,
+          "required": true,
+          "detail": "import availability"
+        },
+        {
+          "name": "tree_sitter_python",
+          "ok": true,
+          "required": true,
+          "detail": "import availability"
+        },
+        {
+          "name": "model2vec",
+          "ok": true,
+          "required": true,
+          "detail": "import availability"
+        },
+        {
+          "name": "numpy",
+          "ok": true,
+          "required": true,
+          "detail": "import availability"
+        },
+        {
+          "name": "orjson",
+          "ok": true,
+          "required": true,
+          "detail": "import availability"
+        },
+        {
+          "name": "pathspec",
+          "ok": true,
+          "required": true,
+          "detail": "import availability"
+        },
+        {
+          "name": "tree_sitter_java",
+          "ok": true,
+          "required": false,
+          "detail": "import availability"
+        },
+        {
+          "name": "mcp",
+          "ok": false,
+          "required": false,
+          "detail": "import availability"
+        }
+      ],
+      "exit_code": 0
+    },
+    "build": {
+      "command": "uv build --offline --out-dir /home/alien/share/codectx-fine-eval/packages",
+      "exit_code": 0
+    },
+    "vector_arrays": {
+      "django": {
+        "minishlab_blink-code-16M-int8.chunks.ids.npy": {
+          "shape": [
+            66393
+          ],
+          "dtype": "int64",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.norms.npy": {
+          "shape": [
+            66393
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.npy": {
+          "shape": [
+            66393,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.norms.npy": {
+          "shape": [
+            60397
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.npy": {
+          "shape": [
+            60397,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        }
+      },
+      "langchain": {
+        "minishlab_blink-code-16M-int8.chunks.ids.npy": {
+          "shape": [
+            37100
+          ],
+          "dtype": "int64",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.norms.npy": {
+          "shape": [
+            37100
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.npy": {
+          "shape": [
+            37100,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.norms.npy": {
+          "shape": [
+            27353
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.npy": {
+          "shape": [
+            27353,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        }
+      },
+      "spring-boot": {
+        "minishlab_blink-code-16M-int8.chunks.ids.npy": {
+          "shape": [
+            128710
+          ],
+          "dtype": "int64",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.norms.npy": {
+          "shape": [
+            128710
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.npy": {
+          "shape": [
+            128710,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.norms.npy": {
+          "shape": [
+            83539
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.npy": {
+          "shape": [
+            83539,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        }
+      },
+      "kafka": {
+        "minishlab_blink-code-16M-int8.chunks.ids.npy": {
+          "shape": [
+            189866
+          ],
+          "dtype": "int64",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.norms.npy": {
+          "shape": [
+            189866
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.npy": {
+          "shape": [
+            189866,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.norms.npy": {
+          "shape": [
+            129354
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.npy": {
+          "shape": [
+            129354,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        }
+      },
+      "jdk21u": {
+        "minishlab_blink-code-16M-int8.chunks.ids.npy": {
+          "shape": [
+            1349990
+          ],
+          "dtype": "int64",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.norms.npy": {
+          "shape": [
+            1349990
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.chunks.npy": {
+          "shape": [
+            1349990,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.norms.npy": {
+          "shape": [
+            882396
+          ],
+          "dtype": "float32",
+          "finite": true
+        },
+        "minishlab_blink-code-16M-int8.npy": {
+          "shape": [
+            882396,
+            256
+          ],
+          "dtype": "int8",
+          "finite": true
+        }
+      }
+    },
+    "embedding_warning": "Existing zero-vector division warning in semantic.py:65 emitted for OpenJDK; all 25 vector arrays passed finite-value checks; see retained embed log."
+  }
+}
